@@ -1,11 +1,15 @@
 package com.ym.yanaiagent.app;
 
 import com.ym.yanaiagent.rag.RagService;
+import com.ym.yanaiagent.tools.FileOperationTool;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +24,37 @@ class LoveAppTest {
 
     @Resource
     private RagService ragService;
+
+    /**
+     * 真实模型集成测试：需要有效的模型和当前 Profile 配置，会产生 API 调用费用。
+     * 保留模型创建的 TXT 文件，方便在项目的 tmp/file 目录下查看效果。
+     */
+    @Test
+    void doChatWithTools() throws IOException {
+        String sessionId = UUID.randomUUID().toString();
+        String fileName = "love-advice-" + sessionId + ".txt";
+        Path outputFile = FileOperationTool.FILE_ROOT.resolve(fileName);
+        assertThat(outputFile).doesNotExist();
+
+        String message = """
+                请为一对下班后缺少交流的情侣生成三条温和、可执行的沟通建议。
+                请调用 writeFile 工具，将建议保存到相对于 tmp/file 的路径：%s。
+                文件第一行固定为“恋爱沟通建议”，后面写三条建议，使用纯文本格式。
+                必须实际调用工具创建文件，不要只在回复中展示文件内容。
+                完成后简短告诉我保存结果。
+                """.formatted(fileName);
+
+        String answer = loveApp.doChatWithTools(message, sessionId);
+
+        System.out.println("模型回复：" + answer);
+        System.out.println("生成文件：" + outputFile);
+        // 验证真实文件，而不只验证模型声称“写入成功”的回复。
+        assertThat(outputFile).isRegularFile();
+        String content = Files.readString(outputFile);
+        System.out.println("文件内容：\n" + content);
+        assertThat(content).contains("恋爱沟通建议");
+        assertThat(answer).isNotBlank();
+    }
 
     @Test
     void doChatWithRag() {

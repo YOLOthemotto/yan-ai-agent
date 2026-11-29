@@ -2,6 +2,7 @@ package com.ym.yanaiagent.app;
 
 import lombok.extern.slf4j.Slf4j;
 import com.ym.yanaiagent.advisor.MyLoggerAdvisor;
+import com.ym.yanaiagent.tools.FileOperationTool;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
@@ -132,9 +133,13 @@ public class LoveApp {
 
     private final ObjectProvider<VectorStore> vectorStoreProvider;
 
+    private final FileOperationTool fileOperationTool;
+
     public LoveApp(ChatClient.Builder builder, SessionService sessionService,
-                   ObjectProvider<VectorStore> vectorStoreProvider) {
+                   ObjectProvider<VectorStore> vectorStoreProvider,
+                   FileOperationTool fileOperationTool) {
         this.vectorStoreProvider = vectorStoreProvider;
+        this.fileOperationTool = fileOperationTool;
         List<Advisor> advisors = new ArrayList<>(SessionAdvisors.builder(sessionService).build());
         advisors.add(new MyLoggerAdvisor());
         this.chatClient = builder
@@ -150,6 +155,26 @@ public class LoveApp {
                 .call()
                 .content();
         log.info("LoveApp sessionId={}, message={}, answer={}", sessionId, message, answer);
+        return answer;
+    }
+
+    /**
+     * 向模型提供文件读写工具，由模型根据用户需求决定是否调用，沿用当前 Session 的会话记忆。
+     *
+     * @param message 用户需求，例如将恋爱建议保存为 TXT 文件
+     * @param sessionId 会话 ID
+     * @return 模型完成工具调用后的回复
+     */
+    public String doChatWithTools(String message, String sessionId) {
+        Assert.hasText(message, "Message must not be blank");
+        String answer = chatClient.prompt()
+                .user(message)
+                .advisors(SessionAdvisors.session(sessionId))
+                // 仅本次请求提供工具；Spring AI 执行模型选中的方法，再把执行结果交给模型继续回答。
+                .tools(fileOperationTool)
+                .call()
+                .content();
+        log.info("LoveApp tools sessionId={}, message={}, answer={}", sessionId, message, answer);
         return answer;
     }
 
