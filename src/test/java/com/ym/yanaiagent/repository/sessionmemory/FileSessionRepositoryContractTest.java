@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.sessionmemory.file;
+package com.ym.yanaiagent.repository.sessionmemory;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

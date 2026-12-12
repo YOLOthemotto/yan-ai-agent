@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.sessionmemory.file;
+package com.ym.yanaiagent.repository.sessionmemory;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;

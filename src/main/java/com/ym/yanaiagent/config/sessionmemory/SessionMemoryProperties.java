@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.sessionmemory.config;
+package com.ym.yanaiagent.config.sessionmemory;
 
 import lombok.Getter;
 import lombok.Setter;

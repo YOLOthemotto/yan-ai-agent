@@ -1,6 +1,6 @@
-package com.ym.yanaiagent.sessionmemory.config;
+package com.ym.yanaiagent.config.sessionmemory;
 
-import com.ym.yanaiagent.sessionmemory.file.FileSessionRepository;
+import com.ym.yanaiagent.repository.sessionmemory.FileSessionRepository;
 import org.springframework.ai.session.SessionRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

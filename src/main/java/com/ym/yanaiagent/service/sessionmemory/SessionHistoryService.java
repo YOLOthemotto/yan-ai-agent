@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.sessionmemory.service;
+package com.ym.yanaiagent.service.sessionmemory;
 
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.session.EventQuery;

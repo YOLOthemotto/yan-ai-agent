@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.sessionmemory.jdbc;
+package com.ym.yanaiagent.repository.sessionmemory.jdbc;
 
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;

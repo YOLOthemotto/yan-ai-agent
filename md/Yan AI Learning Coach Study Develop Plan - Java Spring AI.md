@@ -391,21 +391,21 @@ yan-ai-agent/
 
 ### 后端任务
 
-- [ ] 审查现有 `ChatClient`、Session、RAG 和 Tool 调用路径。
-- [ ] 确认 `OPENAI_*` 与 `EMBEDDING_*` 配置相互独立。
-- [ ] 删除或隔离只用于实验、重复或包含真实密钥的配置。
-- [ ] 确认 Spring AI Session 的 JDBC Schema 初始化策略。
-- [ ] 保留 H2 作为本地快速测试，PostgreSQL + pgvector 作为完整功能环境。
-- [ ] 明确应用使用 Responses API，不让聊天接口自动切换协议。
-- [ ] 补齐 README、启动方式、Profile 和健康检查说明。
-- [ ] 运行当前 Maven 测试并记录基线。
+- [x] 审查现有 `ChatClient`、Session、RAG 和 Tool 调用路径。
+- [x] 确认 `OPENAI_*` 与 `EMBEDDING_*` 配置相互独立。
+- [x] 删除或隔离只用于实验、重复或包含真实密钥的配置。
+- [x] 确认 Spring AI Session 的 JDBC Schema 初始化策略。
+- [x] 保留 H2 作为本地快速测试，PostgreSQL + pgvector 作为完整功能环境。
+- [x] 明确应用使用 Responses API，不让聊天接口自动切换协议。
+- [x] 补齐 README、启动方式、Profile 和健康检查说明。
+- [x] 运行当前 Maven 测试并记录基线。
 
 ### 前端任务
 
-- [ ] 在 `/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend` 独立初始化 React + TypeScript + Vite；不要在当前 Java 后端仓库内创建前端，也不要改动 Python 版前端。
-- [ ] 为 Java 前端设置独立的 Vite 项目名、开发端口和 API Base URL；先核对 Python 版当前配置，避免端口或代理目标冲突。
-- [ ] 保持前后端分离，前端只保存非敏感配置。
-- [ ] 确认开发代理、API Base URL 和 CORS 配置。
+- [x] 在 `/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend` 独立初始化 React + TypeScript + Vite；不要在当前 Java 后端仓库内创建前端，也不要改动 Python 版前端。
+- [x] 为 Java 前端设置独立的 Vite 项目名、开发端口和 API Base URL；先核对 Python 版当前配置，避免端口或代理目标冲突。
+- [x] 保持前后端分离，前端只保存非敏感配置。
+- [x] 确认开发代理、API Base URL 和 CORS 配置。
 
 ### 建议环境变量
 
@@ -430,11 +430,11 @@ POSTGRES_PORT=5432
 
 ### 验收标准
 
-- [ ] `./mvnw verify` 能执行。
-- [ ] Spring Boot 能在明确 Profile 下启动。
-- [ ] Chat、H2 Session、PostgreSQL Session 和 pgvector 哪些已经可用一目了然。
-- [ ] `.env.example` 不包含真实 API Key。
-- [ ] 独立的 Java 前端骨架可启动并构建；Python 版前端未被修改，两个 Vite 服务可用各自配置分别启动。
+- [x] `./mvnw verify` 能执行。
+- [x] Spring Boot 能在明确 Profile 下启动。
+- [x] Chat、H2 Session、PostgreSQL Session 和 pgvector 哪些已经可用一目了然。
+- [x] `.env.example` 不包含真实 API Key。
+- [x] 独立的 Java 前端骨架可启动并构建；Python 版前端未被修改，两个 Vite 服务可用各自配置分别启动。
 
 ### 学习重点
 
@@ -448,13 +448,13 @@ Spring Profile、自动配置、`@ConfigurationProperties`、Spring AI Starter�
 
 ### 后端任务
 
-- [ ] 将实验性的 `LoveApp` 能力收敛为正式 `LearningCoachChatService`。
-- [ ] 设计 `ChatRequest`、`ChatResponse`、统一 `ProblemDetail`。
-- [ ] 使用 `ChatClient`，不要把 OpenAI SDK 直接写进 Controller。
-- [ ] 默认 System Prompt 描述学习教练角色。
-- [ ] 由后端固定 System Prompt；第一版请求只接受用户问题文本，不允许客户端任意提交 `system` / `assistant` 历史消息。
-- [ ] 返回 `requestId`，日志使用该 ID 建立关联。
-- [ ] 处理超时、无效密钥、模型错误和序列化错误。
+- [x] 将实验性的 `LoveApp` 能力收敛为正式 `LearningCoachChatService`。
+- [x] 设计 `ChatRequest`、`ChatResponse`、统一 `ProblemDetail`。
+- [x] 使用 `ChatClient`，不要把 OpenAI SDK 直接写进 Controller。
+- [x] 默认 System Prompt 描述学习教练角色。
+- [x] 由后端固定 System Prompt；第一版请求只接受用户问题文本，不允许客户端任意提交 `system` / `assistant` 历史消息。
+- [x] 返回 `requestId`，日志使用该 ID 建立关联。
+- [x] 处理超时、无效密钥、模型错误和序列化错误。
 
 ### 初始接口
 
@@ -485,19 +485,19 @@ Content-Type: application/json
 
 ### 前端任务
 
-- [ ] 创建聊天布局、输入框、发送按钮和消息列表。
-- [ ] 支持 Enter 发送、Shift + Enter 换行。
-- [ ] 发送时禁止重复提交。
-- [ ] 展示空输入、网络错误、模型错误和服务端错误。
-- [ ] 第一版使用页面内临时消息状态。
+- [x] 创建聊天布局、输入框、发送按钮和消息列表。
+- [x] 支持 Enter 发送、Shift + Enter 换行。
+- [x] 发送时禁止重复提交。
+- [x] 展示空输入、网络错误、模型错误和服务端错误。
+- [x] 第一版使用页面内临时消息状态。
 
 ### 验收标准
 
-- [ ] 浏览器输入问题后收到真实模型回复。
-- [ ] API Key 只存在后端。
-- [ ] 切换模型名或 Base URL 不需要修改业务代码。
-- [ ] 模型超时或密钥错误不会导致一直 loading。
-- [ ] Controller 不直接组装模型客户端或调用供应商 SDK。
+- [x] 浏览器输入问题后收到真实模型回复。
+- [x] API Key 只存在后端。
+- [x] 切换模型名或 Base URL 不需要修改业务代码。
+- [x] 模型超时或密钥错误不会导致一直 loading。
+- [x] Controller 不直接组装模型客户端或调用供应商 SDK。
 
 ### 学习重点
 
@@ -1278,15 +1278,15 @@ ChatLayout
 
 ### 必须完成
 
-- [ ] React + TypeScript 聊天页面。
-- [ ] Spring Boot Chat API。
-- [ ] Spring AI `ChatClient`。
-- [ ] Responses API 配置。
+- [x] React + TypeScript 聊天页面。
+- [x] Spring Boot Chat API。
+- [x] Spring AI `ChatClient`。
+- [x] Responses API 配置。
 - [ ] 多轮消息。
 - [ ] SSE。
 - [ ] Markdown、代码块和停止生成。
-- [ ] 基础错误处理。
-- [ ] `.env.example` / Profile 配置、README 和测试。
+- [x] 基础错误处理。
+- [x] `.env.example` / Profile 配置、README 和测试。
 
 ### MVP 后再做
 

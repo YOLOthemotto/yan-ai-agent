@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.sessionmemory.file;
+package com.ym.yanaiagent.repository.sessionmemory;
 
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
