@@ -334,7 +334,9 @@ yan-ai-agent/
 │   ├── config/                            # Spring 配置、Session 存储配置
 │   ├── exception/                         # 错误码、业务异常与全局处理
 │   ├── controller/                        # HTTP 入参校验与响应转换
-│   │   └── ChatController.java
+│   │   └── chat/
+│   │       ├── ChatController.java
+│   │       └── ChatSseWriter.java          # MVC SSE 响应适配
 │   ├── model/
 │   │   ├── dto/chat/                      # ChatRequest
 │   │   └── vo/chat/                       # ChatResponse、ChatStreamEvent

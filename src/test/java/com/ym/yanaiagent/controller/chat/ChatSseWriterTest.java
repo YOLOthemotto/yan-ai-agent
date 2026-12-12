@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.controller;
+package com.ym.yanaiagent.controller.chat;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

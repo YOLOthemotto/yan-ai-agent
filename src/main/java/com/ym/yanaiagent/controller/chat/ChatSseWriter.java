@@ -1,4 +1,4 @@
-package com.ym.yanaiagent.controller;
+package com.ym.yanaiagent.controller.chat;
 
 import com.ym.yanaiagent.exception.ErrorCode;
 import com.ym.yanaiagent.model.vo.chat.ChatStreamEvent;
