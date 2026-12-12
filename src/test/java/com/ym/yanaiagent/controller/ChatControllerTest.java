@@ -11,14 +11,28 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
+import static org.springframework.http.MediaType.TEXT_EVENT_STREAM;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,6 +59,83 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.message.content").value("RAG 是检索增强生成。"));
 
         verify(chatService).reply(eq("解释一下 RAG"), anyString());
+    }
+
+    @Test
+    void streamsNamedEventsAndEscapesNewlinesInJson() throws Exception {
+        when(chatService.streamReply(eq("示例"), anyString())).thenReturn(Flux.just("中文", "\n  代码"));
+
+        String[] events = readStream().split("\n\n");
+        assertThat(events).hasSize(4);
+        assertThat(eventData(events[0], "message_start").path("requestId").asString()).isNotBlank();
+        assertThat(eventData(events[1], "message_delta").path("content").asString()).isEqualTo("中文");
+        assertThat(eventData(events[2], "message_delta").path("content").asString()).isEqualTo("\n  代码");
+        assertThat(eventData(events[3], "message_completed").path("finishReason").asString()).isEqualTo("stop");
+    }
+
+    @Test
+    void flushesFirstDeltaWhileModelIsStillGenerating() throws Exception {
+        var chunks = Sinks.many().unicast().<String>onBackpressureBuffer();
+        when(chatService.streamReply(eq("示例"), anyString())).thenReturn(chunks.asFlux());
+        MvcResult result = startStream();
+        try {
+            chunks.tryEmitNext("第一段");
+            await().atMost(java.time.Duration.ofSeconds(3)).untilAsserted(() ->
+                    assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                            .contains("event:message_delta", "第一段").doesNotContain("message_completed"));
+            assertThat(result.getRequest().isAsyncStarted()).isTrue();
+        } finally {
+            chunks.tryEmitComplete();
+        }
+        result.getAsyncResult(3000);
+        mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+    }
+
+    @Test
+    void terminatesPartialAnswerWithErrorAndOriginalRequestId() throws Exception {
+        when(chatService.streamReply(eq("示例"), anyString())).thenAnswer(invocation ->
+                Flux.just("部分内容").concatWith(Flux.error(new ChatModelUnavailableException(invocation.getArgument(1)))));
+
+        String[] events = readStream().split("\n\n");
+        assertThat(events).hasSize(3);
+        String requestId = eventData(events[0], "message_start").path("requestId").asString();
+        assertThat(eventData(events[1], "message_delta").path("content").asString()).isEqualTo("部分内容");
+        JsonNode error = eventData(events[2], "message_error");
+        assertThat(error.path("requestId").asString()).isEqualTo(requestId);
+        assertThat(error.path("code").asInt()).isEqualTo(ErrorCode.AI_SERVICE_ERROR.getCode());
+        assertThat(error.path("detail").asString()).isNotBlank().doesNotContain("Exception");
+    }
+
+    private static JsonNode eventData(String frame, String name) {
+        String prefix = "event:" + name + "\ndata:";
+        assertThat(frame).startsWith(prefix);
+        return JsonMapper.shared().readTree(frame.substring(prefix.length()));
+    }
+
+    @Test
+    void rejectsInvalidInputBeforeStartingStream() throws Exception {
+        mockMvc.perform(post("/v1/chat/stream").contentType(APPLICATION_JSON)
+                        .accept(TEXT_EVENT_STREAM, APPLICATION_PROBLEM_JSON).content("{\"message\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("请输入问题内容"));
+        verifyNoInteractions(chatService);
+    }
+
+    private MvcResult startStream() throws Exception {
+        return mockMvc.perform(post("/v1/chat/stream").contentType(APPLICATION_JSON)
+                        .accept(TEXT_EVENT_STREAM, APPLICATION_PROBLEM_JSON).content("{\"message\":\"示例\"}"))
+                .andExpect(request().asyncStarted()).andReturn();
+    }
+
+    private String readStream() throws Exception {
+        MvcResult result = startStream();
+        // SseEmitter 不设总时限，测试单独限制等待时间。
+        result.getAsyncResult(3000);
+        return mockMvc.perform(asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(TEXT_EVENT_STREAM))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
     @Test

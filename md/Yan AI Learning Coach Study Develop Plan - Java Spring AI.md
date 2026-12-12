@@ -213,9 +213,9 @@ POST /api/v1/chat
    ↓
 Spring Controller 校验 ChatRequest
    ↓
-ChatApplicationService 组装业务上下文
+LearningCoachChatService 定义问答接口
    ↓
-LearningCoachChatService 使用 ChatClient
+LearningCoachChatServiceImpl 使用 ChatClient
    ↓
 Spring AI OpenAI Model 调用 Responses API
    ↓
@@ -330,32 +330,27 @@ Java 前端是独立项目，根目录固定为 `/Users/yancenxin/WebstormProjec
 yan-ai-agent/
 ├── src/main/java/com/ym/yanaiagent/
 │   ├── YanAiAgentApplication.java
-│   ├── common/
-│   │   ├── config/
-│   │   ├── error/
-│   │   └── observability/
-│   ├── chat/
-│   │   ├── ChatController.java
-│   │   ├── ChatService.java
-│   │   ├── ChatRequest.java
-│   │   └── ChatResponse.java
-│   ├── conversation/
-│   │   ├── ConversationController.java
-│   │   ├── ConversationService.java
-│   │   └── ConversationMapper.java
-│   ├── ai/
-│   │   ├── client/
-│   │   ├── prompt/
-│   │   ├── advisor/
-│   │   ├── rag/
-│   │   ├── tool/
-│   │   ├── workflow/
-│   │   └── memory/
-│   ├── knowledge/
-│   ├── studyplan/
-│   ├── quiz/
-│   ├── review/
-│   └── sessionmemory/                     # 复用现有实现
+│   ├── common/                            # 通用响应与工具
+│   ├── config/                            # Spring 配置、Session 存储配置
+│   ├── exception/                         # 错误码、业务异常与全局处理
+│   ├── controller/                        # HTTP 入参校验与响应转换
+│   │   └── ChatController.java
+│   ├── model/
+│   │   ├── dto/chat/                      # ChatRequest
+│   │   └── vo/chat/                       # ChatResponse、ChatStreamEvent
+│   ├── service/                           # 按业务模块划分接口与实现
+│   │   ├── chat/
+│   │   │   ├── LearningCoachChatService.java
+│   │   │   └── impl/LearningCoachChatServiceImpl.java
+│   │   └── sessionmemory/
+│   │       ├── SessionHistoryService.java
+│   │       └── impl/SessionHistoryServiceImpl.java
+│   ├── repository/sessionmemory/          # 已有 Session 存储实现
+│   ├── mapper/                            # 阶段 3 起按需新增 MyBatis Mapper
+│   ├── rag/                               # 已有 RagService 与 impl/RagServiceImpl
+│   ├── advisor/                           # Spring AI Advisor
+│   ├── tools/                             # 模型可调用的工具
+│   └── app/                               # 保留实验示例 LoveApp
 │
 ├── src/main/resources/
 │   ├── db/migration/                      # Flyway SQL
@@ -373,9 +368,9 @@ yan-ai-agent/
 
 结构原则：
 
-1. 按业务特性组织 Java 包，不再把所有 Controller、Service、Tool 永久放在单一技术层包中。
-2. Controller 只接受 HTTP 参数、校验和转换；业务流程在 Application Service 中。
-3. AI 框架适配放在 `ai/`，业务 Service 不直接读取供应商 SDK。
+1. 新增业务接口按 `Controller → XxxService → XxxServiceImpl` 开发。按技术层分包，`service`、`model` 等层下再按业务模块划分。
+2. Controller 负责 HTTP 入参校验和响应转换，通过构造器注入 Service 接口。接口在 `service.<模块>`，实现类在 `service.<模块>.impl`，`@Service` 标在实现类上。
+3. 由 ServiceImpl 组织业务流程，通过 Spring AI 的 `ChatClient` 调用模型，避免让 Controller 依赖供应商 SDK。
 4. Tool 只调用业务 Service，不拥有绕过校验和权限的特殊数据库入口。
 5. 只有实际需要 XML Mapper、复杂查询或复杂结构时才创建对应文件。
 
@@ -511,14 +506,16 @@ Spring AI `ChatClient`、Responses API、Message、Prompt、Token、Spring 配�
 
 ### 后端任务
 
-- [ ] 使用 `ChatClient.prompt().stream()`。
-- [ ] 将模型输出转换为应用自己的 SSE 事件。
-- [ ] 定义 `message_start`、`message_delta`、`message_completed`、`message_error`。
-- [ ] 不直接将供应商内部事件对象暴露给前端。
-- [ ] 用户断开时尽可能取消 Reactor 流。
-- [ ] 设置模型调用超时和空输出保护。
+- [x] 使用 `ChatClient.prompt().stream()`。
+- [x] 将模型输出转换为应用自己的 SSE 事件。
+- [x] 定义 `message_start`、`message_delta`、`message_completed`、`message_error`。
+- [x] 不直接将供应商内部事件对象暴露给前端。
+- [x] 用户断开时尽可能取消 Reactor 流。
+- [x] 设置模型调用超时和空输出保护。
 
 ### SSE 事件约定
+
+`POST /api/v1/chat/stream` 沿用阶段一的 JSON 请求体。参数校验失败时，服务端先返回 HTTP 400 和 `ProblemDetail`。校验通过后，`ChatController` 为每个请求创建并返回一个 `SseEmitter`。`ChatSseWriter` 订阅 `LearningCoachChatService` 返回的 `Flux<String>`，通过 `emitter.send(...)` 逐条写出事件，发送终止事件后调用 `emitter.complete()`。`message_delta` 可以出现多次，前端需要原样拼接，包括独立的换行符和空格。
 
 ```text
 event: message_start
@@ -531,22 +528,33 @@ event: message_completed
 data: {"finishReason":"stop"}
 ```
 
+等待首段或下一段文本默认最多 60 秒，可用 `app.chat.stream-idle-timeout` 调整。超时、模型异常或最终回答全为空白时，流以 `message_error` 结束，保留开始事件中的 `requestId`，不再发送 `message_completed`。
+
+```text
+event: message_error
+data: {"requestId":"req_xxx","code":50200,"detail":"AI 服务暂时无法完成回答，请稍后重试。"}
+```
+
+用户停止时，浏览器中止本次请求。`ChatSseWriter` 在 `SseEmitter` 连接结束、超时、发生错误或写入失败时取消订阅。实际停止时间还取决于网络和模型供应商。
+
 ### 前端任务
 
-- [ ] 使用 `fetch` + `ReadableStream` 处理 POST SSE。
-- [ ] 正确处理事件跨网络 Chunk 的边界。
-- [ ] 使用 AbortController 停止生成。
-- [ ] 支持 Markdown、代码高亮和表格。
-- [ ] 防止 Markdown HTML 注入。
-- [ ] 用户查看历史消息时不强制自动滚动到底部。
+- [x] 使用 `fetch` + `ReadableStream` 处理 POST SSE。
+- [x] 正确处理事件跨网络 Chunk 的边界。
+- [x] 使用 AbortController 停止生成。
+- [x] 支持 Markdown、代码高亮和表格。
+- [x] 防止 Markdown HTML 注入。
+- [x] 用户查看历史消息时不强制自动滚动到底部。
 
 ### 验收标准
 
 - [ ] 回复持续流式显示。
-- [ ] 停止生成后不再更新当前消息。
-- [ ] 并发请求之间不会串数据。
-- [ ] 模型中途异常会产生明确 `message_error`。
+- [x] 停止生成后不再更新当前消息。
+- [x] 并发请求之间不会串数据。
+- [x] 模型中途异常会产生明确 `message_error`。
 - [ ] Markdown 和代码块正常显示。
+
+自动化测试使用模拟模型和模拟网络流。MockMvc 已验证模型结束前就能收到首段文本。浏览器联调时，可要求模型用表格比较 `ChatClient` 和 `ChatModel`，再给出 Java 示例，观察逐段更新、表格排版和代码高亮。
 
 ### 学习重点
 

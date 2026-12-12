@@ -1,0 +1,72 @@
+package com.ym.yanaiagent.controller;
+
+import com.ym.yanaiagent.exception.ErrorCode;
+import com.ym.yanaiagent.model.vo.chat.ChatStreamEvent;
+import org.jspecify.annotations.NonNull;
+import org.reactivestreams.Subscription;
+import org.springframework.http.MediaType;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import reactor.core.publisher.BaseSubscriber;
+
+import java.io.IOException;
+
+/** 每次请求独享一个订阅，把模型文本写入对应的 MVC 连接。 */
+final class ChatSseWriter extends BaseSubscriber<String> {
+
+    private final SseEmitter emitter;
+    private final String requestId;
+
+    ChatSseWriter(SseEmitter emitter, String requestId) {
+        this.emitter = emitter;
+        this.requestId = requestId;
+        // 先绑定回调再订阅，即使客户端在首段到来前离开，也能取消上游。
+        emitter.onCompletion(this::cancel);
+        emitter.onError(error -> cancel());
+        emitter.onTimeout(this::cancel);
+    }
+
+    @Override
+    protected void hookOnSubscribe(@NonNull Subscription subscription) {
+        if (send("message_start", new ChatStreamEvent.Start(requestId))) {
+            request(1);
+        }
+    }
+
+    @Override
+    protected void hookOnNext(@NonNull String chunk) {
+        if (send("message_delta", new ChatStreamEvent.Delta(chunk))) {
+            request(1);
+        }
+    }
+
+    @Override
+    protected void hookOnComplete() {
+        if (send("message_completed", new ChatStreamEvent.Completed("stop"))) {
+            emitter.complete();
+        }
+    }
+
+    @Override
+    protected void hookOnError(@NonNull Throwable error) {
+        // 响应已经开始，模型失败要用终止事件告知前端，不能再改 HTTP 状态码。
+        var failure = new ChatStreamEvent.Error(requestId, ErrorCode.AI_SERVICE_ERROR.getCode(),
+                "AI 服务暂时无法完成回答，请稍后重试。");
+        if (send("message_error", failure)) {
+            emitter.complete();
+        }
+    }
+
+    private boolean send(String name, ChatStreamEvent data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
+            return true;
+        } catch (IOException disconnected) {
+            // 容器会通知 MVC 清理断开的连接，不再向同一连接写错误事件。
+            cancel();
+        } catch (IllegalStateException failure) {
+            cancel();
+            emitter.completeWithError(failure);
+        }
+        return false;
+    }
+}

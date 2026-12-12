@@ -1,5 +1,8 @@
 package com.ym.yanaiagent.exception;
 
+import lombok.Getter;
+
+@Getter
 public class ChatModelUnavailableException extends RuntimeException {
 
     private final String requestId;
@@ -9,7 +12,4 @@ public class ChatModelUnavailableException extends RuntimeException {
         this.requestId = requestId;
     }
 
-    public String getRequestId() {
-        return requestId;
-    }
 }
