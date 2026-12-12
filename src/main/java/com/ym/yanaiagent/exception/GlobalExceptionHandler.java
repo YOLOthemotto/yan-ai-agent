@@ -10,6 +10,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import java.util.UUID;
 
@@ -48,6 +49,12 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_GATEWAY, "AI 服务暂时不可用",
                 "AI 服务暂时无法响应，请稍后重试。", exception.getRequestId(),
                 ErrorCode.AI_SERVICE_ERROR.getCode());
+    }
+
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleUnusableAsyncResponse() {
+        // 异步响应已不可写，不能再向已提交的 SSE 流追加 ProblemDetail。
+        log.debug("Async response is no longer writable");
     }
 
     @ExceptionHandler(Exception.class)

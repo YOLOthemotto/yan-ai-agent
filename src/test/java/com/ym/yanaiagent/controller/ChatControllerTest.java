@@ -6,12 +6,20 @@ import com.ym.yanaiagent.exception.ErrorCode;
 import com.ym.yanaiagent.exception.GlobalExceptionHandler;
 import com.ym.yanaiagent.service.chat.LearningCoachChatService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 import tools.jackson.databind.JsonNode;
@@ -89,6 +97,26 @@ class ChatControllerTest {
         }
         result.getAsyncResult(3000);
         mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void doesNotWriteProblemDetailAfterStreamDisconnects(CapturedOutput output,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
+        // 直接进入异常解析阶段，保留真实容器在首帧提交后已固定的 Content-Type。
+        var request = new MockHttpServletRequest("POST", "/v1/chat/stream");
+        var response = new MockHttpServletResponse();
+        response.setContentType(TEXT_EVENT_STREAM.toString());
+        response.getWriter().write("event:message_start\ndata:{}\n\n");
+        response.flushBuffer();
+        String sent = response.getContentAsString();
+
+        var failure = new AsyncRequestNotUsableException("Connection closed");
+        var handled = resolver.resolveException(request, response, null, failure);
+
+        assertThat(output.getAll()).doesNotContain("HttpMessageNotWritableException", "Failure in @ExceptionHandler");
+        assertThat(handled).isNotNull();
+        assertThat(response.getContentAsString()).isEqualTo(sent);
     }
 
     @Test
