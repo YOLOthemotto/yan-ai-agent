@@ -8,6 +8,8 @@
 
 本文是 Python 版开发规划的 Java / Spring AI 对照版本。前端技术栈保持不变，后端实现采用 Spring Boot 与 Spring AI 的原生方式，不为了“对应 Python 文件”而复制 Python 项目结构。
 
+**项目隔离约束：** Java 后端位于当前仓库；Java 前端必须独立创建在 `/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend`，不要放入当前仓库，也不要修改或复用 Python 版前端目录。该目录名需与 Python 版明确区分；启动前核对两套前端的 Vite 端口和 API Base URL，必要时为 Java 版设置独立端口及 `VITE_API_BASE_URL`。本规划不要求现在创建前端，只规定后续创建位置。
+
 ---
 
 ## 0. 项目目标与开发原则
@@ -76,6 +78,7 @@
 8. **可测试、可回滚**：每个阶段有自动化测试、手工验收和迁移脚本。
 9. **先单 Agent，再 Multi-Agent**：复杂 Agent 架构不是起点。
 10. **保持 Java 与 Python 可对照**：学习共同概念时，对比 Spring AI 与 LangChain/LangGraph，而不是强行使用同样目录。
+11. **按新手节奏推进**：每阶段先说明要解决的问题和关键概念，再做最小可运行练习；验收后再叠加复杂度。阶段 1 的聊天应用是 AI 应用基础，不等于 Agent；Tool Calling 和显式 Workflow 到阶段 7–8 再引入。
 
 ### 0.5 第一阶段不做什么
 
@@ -272,25 +275,59 @@ ChatClient 结合检索上下文生成答案
 
 ### 2.5 推荐目录结构
 
-当前项目无需一次性搬迁。新功能按 Feature Package 逐步建立，避免继续在根目录创建大型通用类。
+当前后端项目无需一次性搬迁。后端新功能按 Feature Package 逐步建立，避免继续在根目录创建大型通用类。
+
+Java 前端是独立项目，根目录固定为 `/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend`，不属于 `yan-ai-agent` 后端仓库；以下结构描述的是该独立前端项目。与 Python 版保持技术栈一致，但不要复制、移动或共用其源文件、`.env`、`node_modules` 或 Git 工作区。
+
+```text
+/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend/
+├── public/                                # 无需构建处理的静态文件，如 favicon
+├── src/
+│   ├── app/                               # 应用入口、路由、全局 Provider、页面级布局
+│   ├── assets/                            # 需要由 Vite 导入和处理的图片、图标等
+│   ├── components/
+│   │   ├── ui/                            # Button、Dialog、Input 等通用基础组件
+│   │   └── layout/                        # Sidebar、Header、页面框架等通用布局
+│   ├── features/                          # 按业务功能组织页面、组件和数据访问
+│   │   ├── chat/
+│   │   │   ├── api/                       # 发送消息、流式聊天等 API 函数
+│   │   │   ├── components/                # MessageList、MessageItem、ChatComposer 等
+│   │   │   ├── hooks/                     # 聊天状态、SSE 生命周期等 feature hooks
+│   │   │   ├── types.ts                   # 聊天请求、响应和前端视图模型类型
+│   │   │   └── utils/                     # 仅聊天功能使用的纯函数
+│   │   ├── conversations/                 # 会话列表、创建、切换、重命名、删除；按需含 api/components/hooks/types
+│   │   ├── knowledge/                     # 知识库、文档上传、处理状态、引用展示；按需含 api/components/hooks/types
+│   │   ├── study-plans/                   # 计划、任务、进度视图；按需含 api/components/hooks/types
+│   │   └── review/                        # 测验、错题、复习页面；按需含 api/components/hooks/types
+│   ├── hooks/                             # 跨 feature 复用的通用 React hooks
+│   ├── lib/
+│   │   ├── api/                           # fetch 封装、Base URL、通用错误处理
+│   │   ├── sse/                           # 通用 SSE 分帧/解析工具，不含聊天业务逻辑
+│   │   └── utils/                         # 与业务无关的通用工具
+│   ├── types/                             # 跨 feature 共享类型；API 类型优先由 OpenAPI 生成
+│   ├── styles/                            # 全局 CSS、Tailwind 入口和主题变量
+│   ├── main.tsx                           # React 挂载入口
+│   └── vite-env.d.ts                      # Vite 环境变量类型声明
+├── e2e/                                   # 后续端到端测试；初期可不创建
+├── .env.example                           # 环境变量名示例，不放密钥
+├── .env.local                             # 本机 API 地址等，不提交 Git
+├── .gitignore                             # 排除 node_modules、dist、本地环境文件
+├── index.html
+├── package.json
+├── tsconfig.json
+└── vite.config.ts                         # 独立端口、开发代理与构建配置
+```
+
+目录使用原则：
+
+1. 先只创建 `app`、`features/chat`、`components/ui` 和 `lib/api` 等当前阶段需要的目录；不要预建空的 knowledge、study-plans 等模块。
+2. 业务组件、请求函数和类型优先放在对应 `features/<feature>/`；多个功能确实共用后再上移到 `components/`、`hooks/` 或 `lib/`。
+3. `components/ui/` 只放不依赖具体业务的基础控件；聊天消息、引用和工具状态属于 `features/chat/components/`。
+4. TanStack Query 管服务端数据；输入框草稿、弹窗开关等短暂 UI 状态留在组件本地，不为初期聊天额外引入全局状态库。
+5. `VITE_API_BASE_URL` 只配置 Java 后端地址，前端不保存模型密钥；Java 与 Python 前端应使用各自的 `.env.local`、Vite 端口和代理设置。
 
 ```text
 yan-ai-agent/
-├── frontend/                              # 后续 React + TypeScript
-│   ├── src/
-│   │   ├── app/
-│   │   ├── components/
-│   │   ├── features/
-│   │   │   ├── chat/
-│   │   │   ├── conversations/
-│   │   │   ├── knowledge/
-│   │   │   ├── study-plans/
-│   │   │   └── review/
-│   │   ├── hooks/
-│   │   ├── lib/
-│   │   └── types/
-│   └── vite.config.ts
-│
 ├── src/main/java/com/ym/yanaiagent/
 │   ├── YanAiAgentApplication.java
 │   ├── common/
@@ -365,7 +402,8 @@ yan-ai-agent/
 
 ### 前端任务
 
-- [ ] 若没有前端项目，初始化 React + TypeScript + Vite。
+- [ ] 在 `/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend` 独立初始化 React + TypeScript + Vite；不要在当前 Java 后端仓库内创建前端，也不要改动 Python 版前端。
+- [ ] 为 Java 前端设置独立的 Vite 项目名、开发端口和 API Base URL；先核对 Python 版当前配置，避免端口或代理目标冲突。
 - [ ] 保持前后端分离，前端只保存非敏感配置。
 - [ ] 确认开发代理、API Base URL 和 CORS 配置。
 
@@ -396,7 +434,7 @@ POSTGRES_PORT=5432
 - [ ] Spring Boot 能在明确 Profile 下启动。
 - [ ] Chat、H2 Session、PostgreSQL Session 和 pgvector 哪些已经可用一目了然。
 - [ ] `.env.example` 不包含真实 API Key。
-- [ ] 前端可以启动一个空白应用。
+- [ ] 独立的 Java 前端骨架可启动并构建；Python 版前端未被修改，两个 Vite 服务可用各自配置分别启动。
 
 ### 学习重点
 
@@ -406,7 +444,7 @@ Spring Profile、自动配置、`@ConfigurationProperties`、Spring AI Starter�
 
 ## 阶段 1：最小 AI 对话闭环
 
-**目标：** 用户从 React 页面发送问题，由 Spring AI `ChatClient` 调用模型并返回回答。
+**目标：** 先完成一个最小 AI 聊天应用：用户从 React 页面发送问题，由 Spring AI `ChatClient` 调用模型并返回回答。此阶段是理解模型调用闭环，不把它误称为具备自主行动能力的 Agent。
 
 ### 后端任务
 
@@ -414,7 +452,7 @@ Spring Profile、自动配置、`@ConfigurationProperties`、Spring AI Starter�
 - [ ] 设计 `ChatRequest`、`ChatResponse`、统一 `ProblemDetail`。
 - [ ] 使用 `ChatClient`，不要把 OpenAI SDK 直接写进 Controller。
 - [ ] 默认 System Prompt 描述学习教练角色。
-- [ ] 支持多条 `system / user / assistant` 消息。
+- [ ] 由后端固定 System Prompt；第一版请求只接受用户问题文本，不允许客户端任意提交 `system` / `assistant` 历史消息。
 - [ ] 返回 `requestId`，日志使用该 ID 建立关联。
 - [ ] 处理超时、无效密钥、模型错误和序列化错误。
 
@@ -429,12 +467,7 @@ Content-Type: application/json
 
 ```json
 {
-  "messages": [
-    {
-      "role": "user",
-      "content": "请解释一下 RAG。"
-    }
-  ]
+  "message": "请解释一下 RAG。"
 }
 ```
 
@@ -1042,7 +1075,7 @@ Session Memory、长期结构化 Memory、Recall、Compaction、冲突处理和�
 
 ## 4. 前端页面规划
 
-前端与 Python 版保持相同技术栈，不因后端技术变化。
+前端与 Python 版保持相同技术栈，不因后端技术变化。Java 前端源码位于 `/Users/yancenxin/WebstormProjects/yan-ai-learning-coach-java-frontend/src`，目录职责见 2.5；按阶段逐步创建目录，不要求一次性搭完整框架。
 
 ```text
 /
