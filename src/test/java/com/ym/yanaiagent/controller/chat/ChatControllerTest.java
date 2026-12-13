@@ -62,9 +62,10 @@ class ChatControllerTest {
                         .contentType(APPLICATION_JSON)
                         .content("{\"message\":\"解释一下 RAG\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.requestId").isNotEmpty())
-                .andExpect(jsonPath("$.message.role").value("assistant"))
-                .andExpect(jsonPath("$.message.content").value("RAG 是检索增强生成。"));
+                .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()))
+                .andExpect(jsonPath("$.data.requestId").isNotEmpty())
+                .andExpect(jsonPath("$.data.message.role").value("assistant"))
+                .andExpect(jsonPath("$.data.message.content").value("RAG 是检索增强生成。"));
 
         verify(chatService).reply(eq("解释一下 RAG"), anyString());
     }

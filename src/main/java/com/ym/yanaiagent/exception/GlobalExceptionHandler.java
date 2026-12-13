@@ -10,6 +10,9 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import java.util.UUID;
@@ -25,6 +28,28 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleInvalidRequest(MethodArgumentNotValidException exception) {
         String detail = exception.getBindingResult().getFieldErrors().stream()
                 .map(DefaultMessageSourceResolvable::getDefaultMessage)
+                .filter(StringUtils::hasText)
+                .findFirst()
+                .orElse("请求参数无效");
+        return problem(HttpStatus.BAD_REQUEST, "请求参数无效", detail, newRequestId(),
+                ErrorCode.PARAMS_ERROR.getCode());
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ProblemDetail> handleMethodValidation(HandlerMethodValidationException exception) {
+        String detail = exception.getAllErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .filter(StringUtils::hasText)
+                .findFirst()
+                .orElse("请求参数无效");
+        return problem(HttpStatus.BAD_REQUEST, "请求参数无效", detail, newRequestId(),
+                ErrorCode.PARAMS_ERROR.getCode());
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException exception) {
+        String detail = exception.getConstraintViolations().stream()
+                .map(violation -> violation.getMessage())
                 .filter(StringUtils::hasText)
                 .findFirst()
                 .orElse("请求参数无效");

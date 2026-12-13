@@ -579,36 +579,39 @@ SSE、Reactor `Flux`、取消、背压、客户端分帧和 React 流式状态�
 
 不要复制 Spring AI Session 内部表结构，也不要在前端依赖其内部字段。
 
-业务表建议：
+业务表：
 
-- `conversations(id, title, status, created_at, updated_at, deleted_at)`
+- `conversations(id, session_id, title, status, created_at, updated_at, deleted_at)`
 - `messages(id, conversation_id, sequence, role, content, status, metadata, created_at)`
-- `conversation` 与 Spring AI Session ID 的映射关系由稳定字段保存。
+- `session_id` 是业务会话到 Spring AI Session ID 的内部映射，API 不暴露该字段。
+- 业务主键使用 MyBatis-Plus 雪花算法生成；API 将 64 位 ID 序列化为字符串，避免 JavaScript `Number` 精度丢失。
+- 简单 CRUD 优先使用 MyBatis-Plus；必须手写的查询（分页、行锁、消息序号）放在 `mapper.xml`，不在 Mapper 注解中编写 SQL。
+- Flyway Migration 对表和字段添加中文注释。Spring AI Session / pgvector 自身的表结构仍由对应框架配置管理，不复制到业务迁移中。
 
 ### 后端任务
 
-- [ ] 使用 MyBatis + JDBC 访问业务表。
-- [ ] 使用 Flyway 管理业务 Schema。
-- [ ] 保留 Spring AI 自己的 JDBC Session Repository 配置。
-- [ ] 增加会话创建、列表、详情、重命名、删除。
-- [ ] 流式回复先创建 `streaming` 消息，完成后更新完整内容和状态。
-- [ ] 异常时标记 `failed`，不能遗留永久 `streaming` 状态。
-- [ ] 保证不同会话数据严格隔离。
+- [x] 使用 MyBatis-Plus + JDBC 访问业务表。
+- [x] 使用 Flyway 管理业务 Schema。
+- [x] 保留 Spring AI 自己的 JDBC Session Repository 配置。
+- [x] 增加会话创建、列表、详情、重命名、删除。
+- [x] 流式回复先创建 `streaming` 消息，完成后更新完整内容和状态。
+- [x] 异常或客户端中断时更新消息状态，不遗留永久 `streaming` 状态。
+- [x] 每个业务会话映射独立 Spring AI Session，历史按会话隔离。
 
 ### 前端任务
 
-- [ ] 新建、切换、重命名和删除会话。
-- [ ] 使用 TanStack Query 管理服务端状态。
-- [ ] 删除当前会话时自动切换。
-- [ ] 处理分页、空列表、加载和失败状态。
+- [x] 新建、切换、重命名和删除会话。
+- [x] 使用 TanStack Query 管理服务端状态。
+- [x] 删除当前会话时自动切换。
+- [x] 处理分页、空列表、加载和失败状态。
 
 ### 验收标准
 
-- [ ] 刷新页面后能恢复会话。
-- [ ] Spring AI Session 能按 ID 读取历史。
-- [ ] 业务消息与 Session 上下文映射正确。
-- [ ] 数据库变更全部来自 Flyway，不依赖手工建表。
-- [ ] 流式异常不会产生不确定状态。
+- [x] 刷新页面后能恢复会话。
+- [x] Spring AI Session 按独立 ID 读写上下文。
+- [x] 业务消息与 Session 上下文映射正确。
+- [x] 数据库变更由 Flyway 管理，不依赖手工建业务表。
+- [x] 流式失败和取消会落到明确状态。
 
 ### 学习重点
 

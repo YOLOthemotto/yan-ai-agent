@@ -4,6 +4,9 @@ import com.ym.yanaiagent.exception.ChatModelUnavailableException;
 import com.ym.yanaiagent.service.chat.LearningCoachChatService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -39,10 +42,19 @@ public class LearningCoachChatServiceImpl implements LearningCoachChatService {
      * @param builder Spring AI 提供的客户端构建器
      * @param streamIdleTimeout 等待首个或下一个文本片段的最长时间
      */
-    public LearningCoachChatServiceImpl(ChatClient.Builder builder,
+    @Autowired
+    public LearningCoachChatServiceImpl(ChatClient.Builder builder, SessionService sessionService,
             @Value("${app.chat.stream-idle-timeout:60s}") Duration streamIdleTimeout) {
-        // 此阶段不接入 Session、RAG 或 Tools，System Prompt 由服务端固定。
-        this.chatClient = builder.defaultSystem(SYSTEM_PROMPT).build();
+        this(builder.defaultSystem(SYSTEM_PROMPT)
+                .defaultAdvisors(SessionAdvisors.builder(sessionService).build()).build(), streamIdleTimeout);
+    }
+
+    public LearningCoachChatServiceImpl(ChatClient.Builder builder, Duration streamIdleTimeout) {
+        this(builder.defaultSystem(SYSTEM_PROMPT).build(), streamIdleTimeout);
+    }
+
+    private LearningCoachChatServiceImpl(ChatClient chatClient, Duration streamIdleTimeout) {
+        this.chatClient = chatClient;
         this.streamIdleTimeout = streamIdleTimeout;
     }
 
@@ -64,10 +76,23 @@ public class LearningCoachChatServiceImpl implements LearningCoachChatService {
 
     @Override
     public Flux<String> streamReply(String message, String requestId) {
+        return streamReplyInternal(message, requestId, null);
+    }
+
+    @Override
+    public Flux<String> streamReply(String message, String requestId, String sessionId) {
+        return streamReplyInternal(message, requestId, sessionId);
+    }
+
+    private Flux<String> streamReplyInternal(String message, String requestId, String sessionId) {
         // 每次订阅独立创建请求和输出标记，不能把它们放到单例 Service 的成员变量上。
         return Flux.defer(() -> {
             AtomicBoolean hasText = new AtomicBoolean();
-            return chatClient.prompt().user(message).stream().content()
+            var prompt = chatClient.prompt().user(message);
+            if (StringUtils.hasText(sessionId)) {
+                prompt.advisors(SessionAdvisors.session(sessionId));
+            }
+            return prompt.stream().content()
                     .doOnNext(chunk -> {
                         // 空格和换行可能单独到达，原样转发才能保留 Markdown 缩进。
                         if (StringUtils.hasText(chunk)) {

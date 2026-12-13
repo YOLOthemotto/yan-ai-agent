@@ -4,30 +4,27 @@ import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
 /**
- * 可预期的业务异常，由全局异常处理器转换为客户端错误响应。
+ * 可预期的业务异常，由全局异常处理器转换为带业务错误码的 ProblemDetail。
  */
 @Getter
 public class BusinessException extends RuntimeException {
 
-    private final int code;
-
-    private final HttpStatus status;
-
-    public BusinessException(int code, String message) {
-        this(code, HttpStatus.BAD_REQUEST, message);
-    }
+    private final ErrorCode errorCode;
 
     public BusinessException(ErrorCode errorCode) {
         this(errorCode, errorCode.getMessage());
     }
 
     public BusinessException(ErrorCode errorCode, String message) {
-        this(errorCode.getCode(), errorCode.getStatus(), message);
+        super(message);
+        this.errorCode = errorCode;
     }
 
-    private BusinessException(int code, HttpStatus status, String message) {
-        super(message);
-        this.code = code;
-        this.status = status;
+    public int getCode() {
+        return errorCode.getCode();
+    }
+
+    public HttpStatus getStatus() {
+        return errorCode.getStatus();
     }
 }
