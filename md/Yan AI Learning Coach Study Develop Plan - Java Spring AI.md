@@ -625,14 +625,14 @@ Spring AI Session API、JDBC Session Repository、MyBatis、Flyway、事务、�
 
 ### 后端任务
 
-- [ ] 将 System Prompt 移出业务代码，使用模板资源或 Prompt 类管理。
-- [ ] 支持“概念讲解”“循序辅导”“模拟面试”等模式。
-- [ ] 配置 SessionAdvisors 的历史 Recall 范围和 Compaction 策略。
-- [ ] 记录 Prompt 版本或 Prompt ID。
-- [ ] 使用 Java Record + `.entity(...class)` 做结构化输出。
-- [ ] 对模型输出进行 Bean Validation。
-- [ ] 区分估算 Token 与模型实际返回 Token。
-- [ ] 保证 Prompt 不包含密钥、密码或内部异常栈。
+- [x] 将 System Prompt 移出业务代码，使用模板资源或 Prompt 类管理。
+- [x] 支持“概念讲解”“循序辅导”“模拟面试”等模式。
+- [x] 配置 SessionAdvisors 的历史 Recall 范围和 Compaction 策略。
+- [x] 记录 Prompt 版本或 Prompt ID。
+- [x] 使用 Java Record + `.entity(...class)` 做结构化输出。
+- [x] 对模型输出进行 Bean Validation。
+- [x] 区分估算 Token 与模型实际返回 Token。
+- [x] 保证 Prompt 不包含密钥、密码或内部异常栈。
 
 ### 初期 System Prompt
 
@@ -650,10 +650,10 @@ Spring AI Session API、JDBC Session Repository、MyBatis、Flyway、事务、�
 
 ### 验收标准
 
-- [ ] Prompt 可通过版本或配置切换。
-- [ ] Session 历史不会无限追加到模型上下文。
-- [ ] 结构化输出格式错误可以检测和重试。
-- [ ] 不在业务代码中拼接重复 Prompt。
+- [x] Prompt 可通过版本或配置切换。
+- [x] Session 历史不会无限追加到模型上下文。
+- [x] 结构化输出格式错误可以检测和重试。
+- [x] 不在业务代码中拼接重复 Prompt。
 
 ### 学习重点
 

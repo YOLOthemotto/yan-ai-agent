@@ -47,10 +47,30 @@ curl -N http://localhost:8123/api/v1/chat/stream \
 
 The stream sends `message_start`, then `message_delta` chunks, then either `message_completed` or `message_error`. A validation error returns HTTP 400 with `ProblemDetail` before streaming starts. `app.chat.stream-idle-timeout` defaults to `60s` for the first and each subsequent text chunk. `ChatController.stream()` returns a per-request Spring MVC `SseEmitter`. `ChatSseWriter` subscribes to `Flux<String>` from the service, writes each event and cancels the subscription when MVC detects a disconnect or a write fails.
 
+## Coach modes, context, and structured output
+
+The JSON chat and both SSE endpoints accept an optional `mode` next to `message`. Use `EXPLAIN` for concept explanations, `TUTOR` for step-by-step coaching, or `INTERVIEW` for mock interviews. The selection applies to one request, including in an existing conversation.
+
+Settings under `app.chat`:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `default-mode` | `EXPLAIN` | Mode used when the request omits `mode`. |
+| `prompt-version` | `v1` | Loads the base and mode-specific templates from `src/main/resources/prompts/coach/<version>/`. Add a complete version directory before switching. |
+| `recall-events` | `20` | Recall at most this many recent active Session events into the conversation prompt. |
+| `history-token-budget` | `4000` | Trigger post-turn compaction at this estimated history size. Keep recent whole turns and preserve the original events in the Session log. |
+
+Recall limits the history loaded for each request. Compaction narrows the active history after a turn ends. The token budget is a target for history text and the newest turn is always retained. When configuring a model with a small context window, leave room for that turn, the current question, the system prompt and the model's output.
+
+`POST /api/v1/chat/structured` accepts `{"message":"解释 Java 接口，并给我一个练习"}` and returns `data.answer` with `summary`, `keyPoints`, and `exercise`. Spring AI converts the answer to a Java Record. Invalid JSON or fields trigger one retry before a `502` with the request ID. This endpoint uses the explanation template and has no Session.
+
+Coach logs record the request ID, template version and mode, estimated prompt text tokens, and provider-reported input and output tokens. The estimate counts text visible to the Advisor and can differ from provider counts. Providers that omit usage are logged with `null` counts.
+
 ## Learning notes
 
 - [Stage 2: SSE streaming and SseEmitter](md/阶段二-SSE流式输出与SseEmitter学习笔记.md)
 - [Stage 3: Conversations, message persistence, and Session context](md/阶段三-会话管理与消息持久化学习笔记.md)
+- [Stage 4: Coach prompts, context budgets, and structured output](md/阶段四-Prompt管理、上下文预算与结构化输出学习笔记.md)
 
 ## Verify
 

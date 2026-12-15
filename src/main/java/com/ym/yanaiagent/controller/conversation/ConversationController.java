@@ -136,7 +136,7 @@ public class ConversationController {
         SseEmitter emitter = new SseEmitter(0L);
         ChatSseWriter writer = new ChatSseWriter(emitter, requestId);
         StringBuilder answer = new StringBuilder();
-        Flux.defer(() -> chatService.streamReply(request.message(), requestId, turn.sessionId()))
+        Flux.defer(() -> chatService.streamReply(request.message(), requestId, turn.sessionId(), request.mode()))
                 .doOnNext(answer::append)
                 .doOnComplete(() -> conversations.finishAssistantMessage(
                         turn.assistantMessageId(), answer.toString(), MessageStatus.COMPLETED))

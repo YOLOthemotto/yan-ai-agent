@@ -3,7 +3,9 @@ package com.ym.yanaiagent.controller.chat;
 import com.ym.yanaiagent.common.BaseResponse;
 import com.ym.yanaiagent.common.ResultUtils;
 import com.ym.yanaiagent.model.dto.chat.ChatRequest;
+import com.ym.yanaiagent.model.dto.chat.StructuredChatRequest;
 import com.ym.yanaiagent.model.vo.chat.ChatResponse;
+import com.ym.yanaiagent.model.vo.chat.StructuredChatResponse;
 import com.ym.yanaiagent.model.enums.MessageRole;
 import com.ym.yanaiagent.service.chat.LearningCoachChatService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,9 +41,17 @@ public class ChatController {
     @PostMapping
     public BaseResponse<ChatResponse> chat(@Valid @RequestBody ChatRequest request) {
         String requestId = UUID.randomUUID().toString();
-        String answer = chatService.reply(request.message(), requestId);
+        String answer = chatService.reply(request.message(), requestId, request.mode());
         return ResultUtils.success(new ChatResponse(requestId,
                 new ChatResponse.AssistantMessage(MessageRole.ASSISTANT, answer)));
+    }
+
+    @Operation(summary = "结构化学习拆解", description = "提取结论、学习要点和练习题，不读取或保存 Session 历史。")
+    @PostMapping("/structured")
+    public BaseResponse<StructuredChatResponse> structured(@Valid @RequestBody StructuredChatRequest request) {
+        String requestId = UUID.randomUUID().toString();
+        return ResultUtils.success(new StructuredChatResponse(requestId,
+                chatService.structuredReply(request.message(), requestId)));
     }
 
     /**
@@ -57,7 +67,7 @@ public class ChatController {
         // 由 Service 限制相邻片段的等待时间，避免 Servlet 总时限截断仍在输出的长回答。
         SseEmitter emitter = new SseEmitter(0L);
         ChatSseWriter writer = new ChatSseWriter(emitter, requestId);
-        Flux.defer(() -> chatService.streamReply(request.message(), requestId))
+        Flux.defer(() -> chatService.streamReply(request.message(), requestId, request.mode()))
                 // send 是阻塞写入。每次预取一段，模型报错时先写完已收到的片段。
                 .publishOn(Schedulers.boundedElastic(), true, 1)
                 .subscribe(writer);

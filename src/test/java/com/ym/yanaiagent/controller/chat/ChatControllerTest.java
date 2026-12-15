@@ -4,6 +4,8 @@ import com.ym.yanaiagent.exception.BusinessException;
 import com.ym.yanaiagent.exception.ChatModelUnavailableException;
 import com.ym.yanaiagent.exception.ErrorCode;
 import com.ym.yanaiagent.exception.GlobalExceptionHandler;
+import com.ym.yanaiagent.model.enums.CoachMode;
+import com.ym.yanaiagent.model.vo.chat.StudyBreakdown;
 import com.ym.yanaiagent.service.chat.LearningCoachChatService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -56,7 +59,7 @@ class ChatControllerTest {
 
     @Test
     void returnsAssistantMessageAndRequestId() throws Exception {
-        when(chatService.reply(eq("解释一下 RAG"), anyString())).thenReturn("RAG 是检索增强生成。");
+        when(chatService.reply(eq("解释一下 RAG"), anyString(), eq(null))).thenReturn("RAG 是检索增强生成。");
 
         mockMvc.perform(post("/v1/chat")
                         .contentType(APPLICATION_JSON)
@@ -67,12 +70,37 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.data.message.role").value("assistant"))
                 .andExpect(jsonPath("$.data.message.content").value("RAG 是检索增强生成。"));
 
-        verify(chatService).reply(eq("解释一下 RAG"), anyString());
+        verify(chatService).reply(eq("解释一下 RAG"), anyString(), eq(null));
+    }
+
+    @Test
+    void passesExplicitCoachModeToService() throws Exception {
+        when(chatService.reply(eq("考考我 Java"), anyString(), eq(CoachMode.INTERVIEW)))
+                .thenReturn("接口和抽象类有什么区别？");
+
+        mockMvc.perform(post("/v1/chat").contentType(APPLICATION_JSON)
+                        .content("{\"message\":\"考考我 Java\",\"mode\":\"INTERVIEW\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.message.content").value("接口和抽象类有什么区别？"));
+    }
+
+    @Test
+    void returnsStructuredLearningBreakdownAsJson() throws Exception {
+        when(chatService.structuredReply(eq("解释 Java 接口"), anyString()))
+                .thenReturn(new StudyBreakdown("接口定义约定", List.of("支持多种实现"), "写一个接口"));
+
+        mockMvc.perform(post("/v1/chat/structured").contentType(APPLICATION_JSON)
+                        .content("{\"message\":\"解释 Java 接口\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requestId").isNotEmpty())
+                .andExpect(jsonPath("$.data.answer.summary").value("接口定义约定"))
+                .andExpect(jsonPath("$.data.answer.keyPoints[0]").value("支持多种实现"))
+                .andExpect(jsonPath("$.data.answer.exercise").value("写一个接口"));
     }
 
     @Test
     void streamsNamedEventsAndEscapesNewlinesInJson() throws Exception {
-        when(chatService.streamReply(eq("示例"), anyString())).thenReturn(Flux.just("中文", "\n  代码"));
+        when(chatService.streamReply(eq("示例"), anyString(), eq(null))).thenReturn(Flux.just("中文", "\n  代码"));
 
         String[] events = readStream().split("\n\n");
         assertThat(events).hasSize(4);
@@ -85,7 +113,7 @@ class ChatControllerTest {
     @Test
     void flushesFirstDeltaWhileModelIsStillGenerating() throws Exception {
         var chunks = Sinks.many().unicast().<String>onBackpressureBuffer();
-        when(chatService.streamReply(eq("示例"), anyString())).thenReturn(chunks.asFlux());
+        when(chatService.streamReply(eq("示例"), anyString(), eq(null))).thenReturn(chunks.asFlux());
         MvcResult result = startStream();
         try {
             chunks.tryEmitNext("第一段");
@@ -122,7 +150,7 @@ class ChatControllerTest {
 
     @Test
     void terminatesPartialAnswerWithErrorAndOriginalRequestId() throws Exception {
-        when(chatService.streamReply(eq("示例"), anyString())).thenAnswer(invocation ->
+        when(chatService.streamReply(eq("示例"), anyString(), eq(null))).thenAnswer(invocation ->
                 Flux.just("部分内容").concatWith(Flux.error(new ChatModelUnavailableException(invocation.getArgument(1)))));
 
         String[] events = readStream().split("\n\n");
@@ -169,7 +197,7 @@ class ChatControllerTest {
 
     @Test
     void returnsSafeProblemDetailsWhenModelIsUnavailable() throws Exception {
-        when(chatService.reply(eq("解释一下 RAG"), anyString())).thenAnswer(invocation -> {
+        when(chatService.reply(eq("解释一下 RAG"), anyString(), eq(null))).thenAnswer(invocation -> {
             throw new ChatModelUnavailableException(invocation.getArgument(1));
         });
 
@@ -206,7 +234,7 @@ class ChatControllerTest {
 
     @Test
     void returnsProblemDetailForBusinessException() throws Exception {
-        when(chatService.reply(eq("解释一下 RAG"), anyString()))
+        when(chatService.reply(eq("解释一下 RAG"), anyString(), eq(null)))
                 .thenThrow(new BusinessException(ErrorCode.OPERATION_ERROR, "当前操作不可用"));
 
         mockMvc.perform(post("/v1/chat")
