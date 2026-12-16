@@ -18,5 +18,5 @@ public record ConversationChatRequest(
         @NotBlank(message = "请输入问题内容")
         @Size(max = ChatRequest.MAX_MESSAGE_LENGTH, message = "问题长度不能超过 4000 个字符")
         String message,
-        @Schema(description = "教练模式，省略时使用服务端默认模式") CoachMode mode) {
+        @Schema(description = "指定时保存教练模式，省略时沿用会话设置或服务端默认模式") CoachMode mode) {
 }

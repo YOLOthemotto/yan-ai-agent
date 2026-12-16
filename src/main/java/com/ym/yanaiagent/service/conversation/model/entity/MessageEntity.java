@@ -1,5 +1,8 @@
 package com.ym.yanaiagent.service.conversation.model.entity;
 
+import com.ym.yanaiagent.model.enums.MessageRole;
+import com.ym.yanaiagent.service.conversation.model.enums.MessageStatus;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -28,13 +31,13 @@ public class MessageEntity {
     private Long sequence;
 
     /** user 或 assistant。 */
-    private String role;
+    private MessageRole role;
 
     /** 消息文本；流式生成期间逐步汇总，结束后写入完整内容。 */
     private String content;
 
     /** streaming、completed、failed 或 stopped。 */
-    private String status;
+    private MessageStatus status;
 
     /** JSON 格式的扩展元数据。 */
     private String metadata;

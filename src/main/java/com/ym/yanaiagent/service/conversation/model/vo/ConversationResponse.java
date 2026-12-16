@@ -4,6 +4,7 @@ import com.ym.yanaiagent.service.conversation.model.enums.ConversationStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.OffsetDateTime;
+import com.ym.yanaiagent.model.enums.CoachMode;
 
 /**
  * 返回给前端的业务会话信息，不包含 Spring AI Session 内部标识。
@@ -20,6 +21,8 @@ public record ConversationResponse(
         String id,
         @Schema(description = "会话标题", example = "Spring AI 学习") String title,
         @Schema(description = "会话状态", example = "active") ConversationStatus status,
+        @Schema(description = "会话模式，null 跟随默认") CoachMode mode,
+        boolean titlePending,
         @Schema(description = "创建时间") OffsetDateTime createdAt,
         @Schema(description = "最近活动时间") OffsetDateTime updatedAt) {
 
@@ -31,7 +34,7 @@ public record ConversationResponse(
      */
     public static ConversationResponse from(Conversation conversation) {
         return new ConversationResponse(conversation.id().toString(), conversation.title(),
-                ConversationStatus.fromValue(conversation.status()),
-                conversation.createdAt(), conversation.updatedAt());
+                conversation.status(),
+                conversation.mode(), conversation.titlePending(), conversation.createdAt(), conversation.updatedAt());
     }
 }

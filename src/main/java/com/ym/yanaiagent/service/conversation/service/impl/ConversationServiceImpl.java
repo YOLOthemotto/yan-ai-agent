@@ -1,5 +1,10 @@
 package com.ym.yanaiagent.service.conversation.service.impl;
 
+import com.ym.yanaiagent.service.conversation.event.FirstQuestionEvent;
+import com.ym.yanaiagent.service.conversation.support.ConversationTitles;
+import com.ym.yanaiagent.service.conversation.model.vo.StartedTurn;
+import com.ym.yanaiagent.service.conversation.model.enums.TitleState;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ym.yanaiagent.service.conversation.model.dto.CreateConversationRequest;
 import com.ym.yanaiagent.model.enums.MessageRole;
@@ -22,6 +27,8 @@ import org.springframework.util.StringUtils;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import com.ym.yanaiagent.model.enums.CoachMode;
+import org.springframework.context.ApplicationEventPublisher;
 import java.util.UUID;
 
 @Service
@@ -32,9 +39,11 @@ public class ConversationServiceImpl implements ConversationService {
     private final ConversationMapper conversations;
     private final MessageMapper messages;
     private final SessionService sessionService;
+    private final ApplicationEventPublisher events;
 
     public ConversationServiceImpl(ConversationMapper conversations, MessageMapper messages,
-                                   SessionService sessionService) {
+                                   SessionService sessionService, ApplicationEventPublisher events) {
+        this.events = events;
         this.conversations = conversations;
         this.messages = messages;
         this.sessionService = sessionService;
@@ -68,7 +77,8 @@ public class ConversationServiceImpl implements ConversationService {
         ConversationEntity entity = new ConversationEntity();
         entity.setSessionId(UUID.randomUUID().toString());
         entity.setTitle(StringUtils.hasText(request.title()) ? request.title().trim() : DEFAULT_TITLE);
-        entity.setStatus(ConversationStatus.ACTIVE.value());
+        entity.setTitleState(StringUtils.hasText(request.title()) ? TitleState.MANUAL : TitleState.NEW);
+        entity.setStatus(ConversationStatus.ACTIVE);
         entity.setCreatedAt(now());
         entity.setUpdatedAt(now());
         conversations.insert(entity);
@@ -78,7 +88,8 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     @Transactional
     public Conversation rename(Long id, String title) {
-        ConversationEntity entity = requireConversation(id);
+        ConversationEntity entity = requireConversationForUpdate(id);
+        entity.setTitleState(TitleState.MANUAL);
         entity.setTitle(title.trim());
         entity.setUpdatedAt(now());
         conversations.updateById(entity);
@@ -95,16 +106,32 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     @Transactional
-    public StartedTurn startTurn(Long id, String prompt) {
+    public Conversation changeMode(Long id, CoachMode mode) {
+        ConversationEntity entity = requireConversationForUpdate(id);
+        conversations.setMode(id, mode);
+        entity.setMode(mode);
+        return toConversation(entity);
+    }
+
+    @Override
+    @Transactional
+    public StartedTurn startTurn(Long id, String prompt, CoachMode mode) {
         ConversationEntity conversation = requireConversationForUpdate(id);
         long sequence = conversations.selectLatestSequence(id);
+        if (mode != null) conversation.setMode(mode);
+        if (sequence == 0 && conversation.getTitleState() == TitleState.NEW) {
+            String fallback = ConversationTitles.shorten(prompt);
+            conversation.setTitle(fallback);
+            conversation.setTitleState(TitleState.PENDING);
+            events.publishEvent(new FirstQuestionEvent(id, prompt, fallback));
+        }
 
         MessageEntity userMessage = new MessageEntity();
         userMessage.setConversationId(id);
         userMessage.setSequence(++sequence);
-        userMessage.setRole(MessageRole.USER.value());
+        userMessage.setRole(MessageRole.USER);
         userMessage.setContent(prompt);
-        userMessage.setStatus(MessageStatus.COMPLETED.value());
+        userMessage.setStatus(MessageStatus.COMPLETED);
         userMessage.setMetadata("{}");
         userMessage.setCreatedAt(now());
         messages.insert(userMessage);
@@ -112,16 +139,16 @@ public class ConversationServiceImpl implements ConversationService {
         MessageEntity assistantMessage = new MessageEntity();
         assistantMessage.setConversationId(id);
         assistantMessage.setSequence(++sequence);
-        assistantMessage.setRole(MessageRole.ASSISTANT.value());
+        assistantMessage.setRole(MessageRole.ASSISTANT);
         assistantMessage.setContent("");
-        assistantMessage.setStatus(MessageStatus.STREAMING.value());
+        assistantMessage.setStatus(MessageStatus.STREAMING);
         assistantMessage.setMetadata("{}");
         assistantMessage.setCreatedAt(now());
         messages.insert(assistantMessage);
 
         conversation.setUpdatedAt(now());
         conversations.updateById(conversation);
-        return new StartedTurn(conversation.getSessionId(), assistantMessage.getId());
+        return new StartedTurn(conversation.getSessionId(), assistantMessage.getId(), conversation.getMode());
     }
 
     @Override
@@ -132,7 +159,7 @@ public class ConversationServiceImpl implements ConversationService {
             return;
         }
         message.setContent(content);
-        message.setStatus(status.value());
+        message.setStatus(status);
         messages.updateById(message);
     }
 
@@ -154,13 +181,13 @@ public class ConversationServiceImpl implements ConversationService {
 
     private Conversation toConversation(ConversationEntity entity) {
         return new Conversation(entity.getId(), entity.getSessionId(), entity.getTitle(), entity.getStatus(),
-                entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getMode(), entity.getTitleState() == TitleState.PENDING, entity.getCreatedAt(), entity.getUpdatedAt());
     }
 
     private ConversationMessage toMessage(MessageEntity entity) {
         return new ConversationMessage(entity.getId().toString(), entity.getConversationId().toString(),
-                entity.getSequence(), MessageRole.fromValue(entity.getRole()), entity.getContent(),
-                MessageStatus.fromValue(entity.getStatus()), entity.getCreatedAt());
+                entity.getSequence(), entity.getRole(), entity.getContent(),
+                entity.getStatus(), entity.getCreatedAt());
     }
 
     private static OffsetDateTime now() {

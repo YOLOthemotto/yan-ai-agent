@@ -1,5 +1,7 @@
 package com.ym.yanaiagent.service.conversation.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
@@ -15,6 +17,7 @@ public enum MessageStatus {
     /** 用户或客户端中断了生成过程。 */
     STOPPED("stopped");
 
+    @EnumValue
     private final String value;
 
     MessageStatus(String value) {

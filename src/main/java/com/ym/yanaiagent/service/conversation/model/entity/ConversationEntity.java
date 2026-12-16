@@ -1,5 +1,9 @@
 package com.ym.yanaiagent.service.conversation.model.entity;
 
+import com.ym.yanaiagent.model.enums.CoachMode;
+import com.ym.yanaiagent.service.conversation.model.enums.TitleState;
+import com.ym.yanaiagent.service.conversation.model.enums.ConversationStatus;
+
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -30,10 +34,14 @@ public class ConversationEntity {
      */
     private String title;
 
+    private TitleState titleState;
+
+    private CoachMode mode;
+
     /**
      * 业务状态，例如 active 或 archived。
      */
-    private String status;
+    private ConversationStatus status;
 
     /**
      * 创建时间。

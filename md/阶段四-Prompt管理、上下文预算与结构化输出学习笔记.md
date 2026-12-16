@@ -25,9 +25,9 @@ sequenceDiagram
     participant A as Session Advisors
     participant M as ChatModel
     UI->>C: 会话 ID + message + mode
-    C->>B: startTurn(id, message)
-    B-->>C: sessionId、助手消息 ID
-    C->>S: streamReply(message, requestId, sessionId, mode)
+    C->>B: startTurn(id, message, mode)
+    B-->>C: sessionId、助手消息 ID、保存后的 mode
+    C->>S: streamReply(message, requestId, sessionId, turn.mode())
     S->>S: 选择本轮 System Prompt
     S->>A: 带 sessionId 的 ChatClient 请求
     A->>A: 召回活跃历史、记录用户消息
@@ -51,18 +51,9 @@ sequenceDiagram
 
 ## 2. 从下拉框到 System Prompt
 
-前端项目中，按 `src/features/chat` 下的文件顺序阅读。
+会话流传入非空 `mode` 会更新当前会话；省略或传 `null` 则沿用已保存的模式。`PATCH /api/v1/conversations/{id}/mode` 可单独设置，传 `{"mode":null}` 才会清除偏好。列表和详情返回 `mode`；消息不保存逐轮模式，不能据此还原历史模板。
 
-| 文件 | 阅读重点 |
-| --- | --- |
-| `components/PromptComposer.tsx` | 用户选择模式后更新输入提示，创建会话和生成回答期间禁用选择器 |
-| `components/ChatWorkspace.tsx` | `useState` 保存当前选择，新问题和重试都会使用它 |
-| `useChat.ts` | `ask` 将问题、目标会话和本轮模式交给请求函数 |
-| `api/chatApi.ts` | `JSON.stringify({ message, mode })` 在 `mode` 为 `undefined` 时省略该字段 |
-
-「跟随默认」和「概念讲解」目前看起来效果相同。把后端 `default-mode` 改成 `TUTOR` 后，前者会使用循序辅导，后者依旧明确发送 `EXPLAIN`。这就是保留两个选项的原因。
-
-页面切换会话或新建会话时沿用当前选择，刷新页面后恢复「跟随默认」。重试会使用点击重试时的选择。当前业务消息没有持久化模式，打开旧会话不能从选择器推断历史回答用了哪套模板。
+首次 `startTurn` 锁定未删除会话，最大消息序号为 0 且状态为 `NEW` 时，保存首问预览并转为 `PENDING`。提交后监听器独立发送完整首问，不带 Session 或助手回答，要求生成 6–16 字标题。预览和结果均合并空白、去除首尾空白，超过 24 个 Unicode 码点才取前 23 个加 `…`。空结果、异常或模型等待超过 10 秒时用预览。仅未删除且仍为 `PENDING` 的行可更新为 `DONE`，手动命名为 `MANUAL`。回写失败或进程退出可能留下 `titlePending=true`。
 
 后端由 [CoachMode](../src/main/java/com/ym/yanaiagent/model/enums/CoachMode.java) 定义取值。以「Java 接口」为主题，可以用下表判断教学方向是否符合预期。具体措辞由模型生成。
 
@@ -213,7 +204,7 @@ app:
     stream-idle-timeout: 60s
 ```
 
-1. 在页面选择「跟随默认」发送问题。Network 中应省略 `mode`，日志应记录 `mode=TUTOR`。
+1. 先通过模式接口传 `{"mode":null}`，再省略流请求的 `mode`，确认日志记录 `mode=TUTOR`。
 2. 在原会话改选「模拟面试」。观察 URL 中的会话 ID 保持不变，请求体出现 `INTERVIEW`，日志中的 `requestId` 更新。
 3. 完成三轮问答，在 `CoachUsageAdvisor.estimatePrompt` 设置断点，检查 `request.prompt().getInstructions()`，与页面历史对比。只在本地使用无敏感内容的样例。
 4. 调用结构化接口，检查 `data.answer.keyPoints` 是否为数组。对照日志确认它使用 `EXPLAIN`。实验结束后移除临时配置并重启。

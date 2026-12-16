@@ -1,5 +1,7 @@
 package com.ym.yanaiagent.service.conversation.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
@@ -11,6 +13,7 @@ public enum ConversationStatus {
     /** 已归档、暂不作为活跃会话展示的会话。 */
     ARCHIVED("archived");
 
+    @EnumValue
     private final String value;
 
     ConversationStatus(String value) {

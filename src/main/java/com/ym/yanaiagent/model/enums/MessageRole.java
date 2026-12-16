@@ -1,5 +1,7 @@
 package com.ym.yanaiagent.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
@@ -11,6 +13,7 @@ public enum MessageRole {
     /** AI 助手生成的消息。 */
     ASSISTANT("assistant");
 
+    @EnumValue
     private final String value;
 
     MessageRole(String value) {

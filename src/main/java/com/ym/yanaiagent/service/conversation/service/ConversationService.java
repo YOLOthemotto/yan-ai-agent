@@ -1,11 +1,14 @@
 package com.ym.yanaiagent.service.conversation.service;
 
+import com.ym.yanaiagent.service.conversation.model.vo.StartedTurn;
+
 import com.ym.yanaiagent.service.conversation.model.dto.CreateConversationRequest;
 import com.ym.yanaiagent.service.conversation.model.vo.Conversation;
 import com.ym.yanaiagent.service.conversation.model.vo.ConversationMessage;
 import com.ym.yanaiagent.service.conversation.model.enums.MessageStatus;
 
 import java.util.List;
+import com.ym.yanaiagent.model.enums.CoachMode;
 
 public interface ConversationService {
 
@@ -66,7 +69,9 @@ public interface ConversationService {
      * @param prompt 用户消息文本
      * @return 包含 Spring AI Session ID 和助手消息 ID 的执行上下文
      */
-    StartedTurn startTurn(Long id, String prompt);
+    StartedTurn startTurn(Long id, String prompt, CoachMode mode);
+
+    Conversation changeMode(Long id, CoachMode mode);
 
     /**
      * 写入助手消息的最终文本和生命周期状态。
@@ -77,12 +82,4 @@ public interface ConversationService {
      */
     void finishAssistantMessage(Long messageId, String content, MessageStatus status);
 
-    /**
-     * 单次聊天流程开始时返回的内部关联信息。
-     *
-     * @param sessionId          Spring AI Session ID
-     * @param assistantMessageId 待更新的业务助手消息 ID
-     */
-    record StartedTurn(String sessionId, Long assistantMessageId) {
-    }
 }

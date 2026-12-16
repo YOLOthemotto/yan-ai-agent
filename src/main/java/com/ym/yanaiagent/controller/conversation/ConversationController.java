@@ -1,5 +1,9 @@
 package com.ym.yanaiagent.controller.conversation;
 
+import com.ym.yanaiagent.service.conversation.model.dto.ModeRequest;
+import com.ym.yanaiagent.service.conversation.model.vo.StartedTurn;
+import com.ym.yanaiagent.service.conversation.model.vo.ConversationDetail;
+
 import com.ym.yanaiagent.common.BaseResponse;
 import com.ym.yanaiagent.common.ResultUtils;
 import com.ym.yanaiagent.service.conversation.model.dto.ConversationChatRequest;
@@ -110,6 +114,13 @@ public class ConversationController {
         return ResultUtils.success(ConversationResponse.from(conversations.rename(id, request.title())));
     }
 
+
+    @Operation(summary = "设置会话模式，null 恢复默认")
+    @PatchMapping("/{id}/mode")
+    public BaseResponse<ConversationResponse> changeMode(@PathVariable Long id, @RequestBody ModeRequest request) {
+        return ResultUtils.success(ConversationResponse.from(conversations.changeMode(id, request.mode())));
+    }
+
     @Operation(summary = "删除会话", description = "删除业务会话及其关联的 Spring AI Session 历史。")
     @ApiResponse(responseCode = "200", description = "会话删除成功，响应数据为空")
     @ApiResponse(responseCode = "404", description = "会话不存在")
@@ -132,11 +143,11 @@ public class ConversationController {
             @PathVariable Long id,
             @Valid @RequestBody ConversationChatRequest request) {
         String requestId = UUID.randomUUID().toString();
-        ConversationService.StartedTurn turn = conversations.startTurn(id, request.message());
+        StartedTurn turn = conversations.startTurn(id, request.message(), request.mode());
         SseEmitter emitter = new SseEmitter(0L);
         ChatSseWriter writer = new ChatSseWriter(emitter, requestId);
         StringBuilder answer = new StringBuilder();
-        Flux.defer(() -> chatService.streamReply(request.message(), requestId, turn.sessionId(), request.mode()))
+        Flux.defer(() -> chatService.streamReply(request.message(), requestId, turn.sessionId(), turn.mode()))
                 .doOnNext(answer::append)
                 .doOnComplete(() -> conversations.finishAssistantMessage(
                         turn.assistantMessageId(), answer.toString(), MessageStatus.COMPLETED))
@@ -149,11 +160,4 @@ public class ConversationController {
         return emitter;
     }
 
-    /**
-     * 会话详情响应。
-     *
-     * @param conversation 会话基本信息
-     * @param messages     会话内按顺序排列的消息
-     */
-    public record ConversationDetail(ConversationResponse conversation, List<ConversationMessage> messages) { }
 }

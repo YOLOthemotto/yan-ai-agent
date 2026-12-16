@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ym.yanaiagent.service.conversation.mapper.ConversationMapper">
     <select id="selectActivePage" resultType="com.ym.yanaiagent.service.conversation.model.entity.ConversationEntity">
-        SELECT id, session_id, title, status, created_at, updated_at, is_deleted
+        SELECT id, session_id, title, title_state, mode, status, created_at, updated_at, is_deleted
         FROM conversations
         WHERE is_deleted = FALSE
         ORDER BY updated_at DESC, id
@@ -10,7 +10,7 @@
     </select>
 
     <select id="selectActiveForUpdate" resultType="com.ym.yanaiagent.service.conversation.model.entity.ConversationEntity">
-        SELECT id, session_id, title, status, created_at, updated_at, is_deleted
+        SELECT id, session_id, title, title_state, mode, status, created_at, updated_at, is_deleted
         FROM conversations
         WHERE id = #{id} AND is_deleted = FALSE
         FOR UPDATE
@@ -21,4 +21,11 @@
         FROM messages
         WHERE conversation_id = #{conversationId}
     </select>
+    <update id="setMode">
+        UPDATE conversations SET mode = #{mode,jdbcType=VARCHAR} WHERE id = #{id} AND is_deleted = FALSE
+    </update>
+    <update id="completeTitle">
+        UPDATE conversations SET title = #{title}, title_state = 'DONE'
+        WHERE id = #{id} AND is_deleted = FALSE AND title_state = 'PENDING'
+    </update>
 </mapper>
