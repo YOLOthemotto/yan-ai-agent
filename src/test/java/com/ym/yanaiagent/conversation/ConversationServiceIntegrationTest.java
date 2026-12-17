@@ -2,6 +2,7 @@ package com.ym.yanaiagent.conversation;
 
 import com.ym.yanaiagent.model.enums.MessageRole;
 import com.ym.yanaiagent.model.enums.CoachMode;
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeCitation;
 import com.ym.yanaiagent.service.conversation.mapper.ConversationMapper;
 import com.ym.yanaiagent.service.conversation.model.dto.CreateConversationRequest;
 import com.ym.yanaiagent.service.conversation.model.enums.MessageStatus;
@@ -13,6 +14,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -66,7 +69,11 @@ class ConversationServiceIntegrationTest {
         assertThat(ConversationResponse.from(created).id()).isEqualTo(created.id().toString());
 
         var turn = conversations.startTurn(created.id(), "什么是 Session API？", null);
-        conversations.finishAssistantMessage(turn.assistantMessageId(), "会话上下文管理 API", MessageStatus.COMPLETED);
+        var citation = new KnowledgeCitation(
+                "77", "2133566171625025538", "Session 文档", "session.md",
+                4, "Session", 2, 0.87, "Session API 管理上下文");
+        conversations.finishAssistantMessage(
+                turn.assistantMessageId(), "会话上下文管理 API", MessageStatus.COMPLETED, List.of(citation));
 
         var messages = conversations.messages(created.id());
         assertThat(messages).hasSize(2);
@@ -74,6 +81,7 @@ class ConversationServiceIntegrationTest {
         assertThat(messages.get(1).content()).isEqualTo("会话上下文管理 API");
         assertThat(messages.get(1).id()).matches("\\d+");
         assertThat(messages.get(1).conversationId()).isEqualTo(created.id().toString());
+        assertThat(messages.get(1).sources()).containsExactly(citation);
 
         conversations.delete(created.id());
         assertThatThrownBy(() -> conversations.get(created.id()))

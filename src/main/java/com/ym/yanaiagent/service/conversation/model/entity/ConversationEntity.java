@@ -34,8 +34,14 @@ public class ConversationEntity {
      */
     private String title;
 
+    /**
+     * 标题状态，用于区分新建、自动生成、完成和手动命名。
+     */
     private TitleState titleState;
 
+    /**
+     * 会话保存的教练模式；为空时跟随服务端默认模式。
+     */
     private CoachMode mode;
 
     /**

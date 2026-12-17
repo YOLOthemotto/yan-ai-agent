@@ -4,6 +4,7 @@ import com.ym.yanaiagent.service.conversation.event.FirstQuestionEvent;
 import com.ym.yanaiagent.service.conversation.support.ConversationTitles;
 import com.ym.yanaiagent.service.conversation.model.vo.StartedTurn;
 import com.ym.yanaiagent.service.conversation.model.enums.TitleState;
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeCitation;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ym.yanaiagent.service.conversation.model.dto.CreateConversationRequest;
@@ -30,7 +31,11 @@ import java.util.List;
 import com.ym.yanaiagent.model.enums.CoachMode;
 import org.springframework.context.ApplicationEventPublisher;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 public class ConversationServiceImpl implements ConversationService {
 
@@ -153,13 +158,15 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     @Transactional
-    public void finishAssistantMessage(Long messageId, String content, MessageStatus status) {
+    public void finishAssistantMessage(Long messageId, String content, MessageStatus status,
+                                       List<KnowledgeCitation> sources) {
         MessageEntity message = messages.selectById(messageId);
         if (message == null) {
             return;
         }
         message.setContent(content);
         message.setStatus(status);
+        message.setMetadata(metadata(sources));
         messages.updateById(message);
     }
 
@@ -187,10 +194,38 @@ public class ConversationServiceImpl implements ConversationService {
     private ConversationMessage toMessage(MessageEntity entity) {
         return new ConversationMessage(entity.getId().toString(), entity.getConversationId().toString(),
                 entity.getSequence(), entity.getRole(), entity.getContent(),
-                entity.getStatus(), entity.getCreatedAt());
+                entity.getStatus(), entity.getCreatedAt(), sources(entity.getMetadata()));
+    }
+
+    private String metadata(List<KnowledgeCitation> sources) {
+        if (sources == null || sources.isEmpty()) {
+            return "{}";
+        }
+        try {
+            return JsonMapper.shared().writeValueAsString(new ConversationMessageMetadata(List.copyOf(sources)));
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("Cannot serialize conversation message citations", exception);
+        }
+    }
+
+    private List<KnowledgeCitation> sources(String metadata) {
+        if (metadata == null || "{}".equals(metadata)) {
+            return List.of();
+        }
+        try {
+            ConversationMessageMetadata value = JsonMapper.shared()
+                    .readValue(metadata, ConversationMessageMetadata.class);
+            return value == null || value.sources() == null ? List.of() : List.copyOf(value.sources());
+        } catch (JacksonException exception) {
+            log.warn("Invalid conversation message metadata: message metadata will omit citations");
+            return List.of();
+        }
     }
 
     private static OffsetDateTime now() {
         return OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    private record ConversationMessageMetadata(List<KnowledgeCitation> sources) {
     }
 }

@@ -1,5 +1,6 @@
 package com.ym.yanaiagent.service.chat;
 
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeRetrieval;
 import com.ym.yanaiagent.model.enums.CoachMode;
 import com.ym.yanaiagent.model.vo.chat.StudyBreakdown;
 import reactor.core.publisher.Flux;
@@ -39,6 +40,19 @@ public interface LearningCoachChatService {
      * @return 带 Session 上下文的流式回答
      */
     Flux<String> streamReply(String message, String requestId, String sessionId, CoachMode mode);
+
+    /**
+     * 在指定 Session 上流式回答，并把已检索资料作为低信任数据注入 Prompt。
+     *
+     * @param message 本次问题
+     * @param requestId 请求编号
+     * @param sessionId Spring AI Session ID
+     * @param mode 本轮教练模式，null 表示使用默认模式
+     * @param retrieval 本轮服务端检索结果
+     * @return 带 Session 和检索上下文的流式回答
+     */
+    Flux<String> streamReply(String message, String requestId, String sessionId, CoachMode mode,
+                             KnowledgeRetrieval retrieval);
 
     /**
      * 生成并校验不使用 Session 历史的学习拆解。

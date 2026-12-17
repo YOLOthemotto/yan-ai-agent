@@ -71,11 +71,36 @@ Recall limits the history loaded for each request. Compaction narrows the active
 
 Coach logs record the request ID, template version and mode, estimated prompt text tokens, and provider-reported input and output tokens. The estimate counts text visible to the Advisor and can differ from provider counts. Providers that omit usage are logged with `null` counts.
 
+## Personal knowledge base (Stage 5 RAG)
+
+The `session-postgres` profile provides a document-backed RAG flow. Start with `POST /api/v1/knowledge-bases`, then upload PDF, Markdown or UTF-8 TXT files:
+
+```bash
+curl -X POST http://localhost:8123/api/v1/knowledge-bases/42/documents \
+  -F 'file=@./spring-ai-notes.md'
+```
+
+Knowledge-base APIs:
+
+- `GET /api/v1/knowledge-bases`
+- `POST /api/v1/knowledge-bases` with `{"name":"Spring AI 学习资料"}`
+- `GET /api/v1/knowledge-bases/{id}/documents`
+- `POST /api/v1/knowledge-bases/{id}/documents` with multipart field `file`
+- `DELETE /api/v1/knowledge-bases/{knowledgeBaseId}/documents/{documentId}`
+- `POST /api/v1/knowledge-bases/{id}/search` with `{"query":"Advisor 怎么工作？","topK":5}`
+
+Upload validation checks the filename, extension, MIME, size and file signature before writing an internal ID-based path under `app.knowledge.storage-directory`. PDF pages use `PagePdfDocumentReader`; Markdown and TXT use `TextReader`; `TokenTextSplitter` creates business chunks with Snowflake IDs. PgVector keeps its own UUID `Document.id` internally, while metadata carries the business `chunk_id`. `processing`, `completed` and `failed` are persisted in `knowledge_documents`, and failures keep a safe user-facing reason.
+
+When a conversation stream includes `"knowledgeBaseId":"42"`, the server applies that metadata filter before calling the Chat model. The response adds a `message_sources` SSE event containing document ID, chunk ID, title, source name, page, section and score. The same citations are saved in the assistant message metadata so a restored conversation still displays them. Retrieved document text is treated as untrusted reference data and cannot override the system instructions.
+
+Configuration under `app.knowledge` controls the storage directory, 10 MB upload limit, chunk size/overlap, maximum chunks, default Top-K and similarity threshold. Chat and Embedding remain independently configured; RAG only requires the Embedding API when adding or searching documents.
+
 ## Learning notes
 
 - [Stage 2: SSE streaming and SseEmitter](md/阶段二-SSE流式输出与SseEmitter学习笔记.md)
 - [Stage 3: Conversations, message persistence, and Session context](md/阶段三-会话管理与消息持久化学习笔记.md)
 - [Stage 4: Coach prompts, context budgets, and structured output](md/阶段四-Prompt管理、上下文预算与结构化输出学习笔记.md)
+- [Stage 5: RAG personal knowledge base](md/阶段五-RAG个人知识库学习笔记.md)
 
 ## Verify
 

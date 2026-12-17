@@ -1,5 +1,6 @@
 package com.ym.yanaiagent.service.conversation.service;
 
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeCitation;
 import com.ym.yanaiagent.service.conversation.model.vo.StartedTurn;
 
 import com.ym.yanaiagent.service.conversation.model.dto.CreateConversationRequest;
@@ -80,6 +81,19 @@ public interface ConversationService {
      * @param content   当前已生成的文本
      * @param status    最终消息状态
      */
-    void finishAssistantMessage(Long messageId, String content, MessageStatus status);
+    default void finishAssistantMessage(Long messageId, String content, MessageStatus status) {
+        finishAssistantMessage(messageId, content, status, List.of());
+    }
+
+    /**
+     * 写入助手消息最终文本、状态和真实资料引用。
+     *
+     * @param messageId 助手消息雪花 ID
+     * @param content 当前已生成的文本
+     * @param status 最终消息状态
+     * @param sources 本轮检索出的真实引用
+     */
+    void finishAssistantMessage(Long messageId, String content, MessageStatus status,
+                                List<KnowledgeCitation> sources);
 
 }

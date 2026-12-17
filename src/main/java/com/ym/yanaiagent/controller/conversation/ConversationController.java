@@ -12,8 +12,12 @@ import com.ym.yanaiagent.service.conversation.model.vo.ConversationPageResponse;
 import com.ym.yanaiagent.service.conversation.model.dto.CreateConversationRequest;
 import com.ym.yanaiagent.service.conversation.model.dto.RenameConversationRequest;
 import com.ym.yanaiagent.service.conversation.model.vo.Conversation;
-import com.ym.yanaiagent.service.conversation.model.vo.ConversationMessage;
 import com.ym.yanaiagent.service.conversation.model.enums.MessageStatus;
+import com.ym.yanaiagent.service.knowledge.service.KnowledgeService;
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeCitation;
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeRetrieval;
+import com.ym.yanaiagent.exception.BusinessException;
+import com.ym.yanaiagent.exception.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +30,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -61,10 +66,13 @@ public class ConversationController {
 
     private final ConversationService conversations;
     private final LearningCoachChatService chatService;
+    private final ObjectProvider<KnowledgeService> knowledgeProvider;
 
-    public ConversationController(ConversationService conversations, LearningCoachChatService chatService) {
+    public ConversationController(ConversationService conversations, LearningCoachChatService chatService,
+                                  ObjectProvider<KnowledgeService> knowledgeProvider) {
         this.conversations = conversations;
         this.chatService = chatService;
+        this.knowledgeProvider = knowledgeProvider;
     }
 
     @Operation(summary = "分页查询会话", description = "按最近活动时间倒序返回当前可用会话。")
@@ -143,21 +151,40 @@ public class ConversationController {
             @PathVariable Long id,
             @Valid @RequestBody ConversationChatRequest request) {
         String requestId = UUID.randomUUID().toString();
+        KnowledgeRetrieval retrieval = retrieval(request);
         StartedTurn turn = conversations.startTurn(id, request.message(), request.mode());
         SseEmitter emitter = new SseEmitter(0L);
-        ChatSseWriter writer = new ChatSseWriter(emitter, requestId);
+        ChatSseWriter writer = new ChatSseWriter(
+                emitter, requestId, retrieval == null ? null : retrieval.citations());
         StringBuilder answer = new StringBuilder();
-        Flux.defer(() -> chatService.streamReply(request.message(), requestId, turn.sessionId(), turn.mode()))
+        List<KnowledgeCitation> sources =
+                retrieval == null ? List.of() : retrieval.citations();
+        Flux.defer(() -> retrieval == null
+                        ? chatService.streamReply(request.message(), requestId, turn.sessionId(), turn.mode())
+                        : chatService.streamReply(
+                                request.message(), requestId, turn.sessionId(), turn.mode(), retrieval))
                 .doOnNext(answer::append)
                 .doOnComplete(() -> conversations.finishAssistantMessage(
-                        turn.assistantMessageId(), answer.toString(), MessageStatus.COMPLETED))
+                        turn.assistantMessageId(), answer.toString(), MessageStatus.COMPLETED, sources))
                 .doOnError(error -> conversations.finishAssistantMessage(
-                        turn.assistantMessageId(), answer.toString(), MessageStatus.FAILED))
+                        turn.assistantMessageId(), answer.toString(), MessageStatus.FAILED, sources))
                 .doOnCancel(() -> conversations.finishAssistantMessage(
-                        turn.assistantMessageId(), answer.toString(), MessageStatus.STOPPED))
+                        turn.assistantMessageId(), answer.toString(), MessageStatus.STOPPED, sources))
                 .publishOn(Schedulers.boundedElastic(), true, 1)
                 .subscribe(writer);
         return emitter;
+    }
+
+    private KnowledgeRetrieval retrieval(ConversationChatRequest request) {
+        if (request.knowledgeBaseId() == null) {
+            return null;
+        }
+        KnowledgeService knowledge = knowledgeProvider.getIfAvailable();
+        if (knowledge == null) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR,
+                    "当前运行模式未启用 PostgreSQL pgvector 知识库");
+        }
+        return knowledge.retrieve(request.knowledgeBaseId(), request.message());
     }
 
 }

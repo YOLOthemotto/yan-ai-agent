@@ -395,6 +395,16 @@ yan-ai-agent/
 | 是否属于 AI 配置或提示词管理？ | 配置、模板加载和 Advisor 分别放 `config`、`prompt`、`advisor`。随代码发布的稳定提示词按版本放入 `src/main/resources/prompts/`。 |
 | 取值是否固定且有业务含义？ | 状态、角色、模式优先复用或定义枚举（如 `TitleState`）。检查数据库存储值、JSON 与前端类型是否兼容。自由文本保留字符串，运营可维护的分类考虑字典表。 |
 
+**开发中：业务对象必须自解释。** 新增或修改 `entity`、`dto`、`vo`、`record` 和业务枚举时，注释与代码同步提交：
+
+1. 类型必须有 Javadoc，说明它解决什么问题、处于哪一层，明确内部字段是否禁止暴露。
+2. Entity 每个字段写明业务含义、来源、空值语义和稳定 ID、状态值等关键约束；数据库映射字段按 `ConversationEntity`、`MessageEntity` 的粒度说明。
+3. Record/DTO/VO 的每个组件使用 `@param` 记录含义；返回给前端的字段同步添加 OpenAPI `@Schema` 描述。
+4. 枚举常量说明生命周期或业务语义；数据库存储值只通过 `@EnumValue` / `@JsonValue` 使用稳定值，不把注释作为运行时约束。
+5. 只解释需要理解的业务规则，不为明显的 getter、setter 或 ServiceImpl 私有协作字段逐行添加噪声。提交前运行 `./mvnw -q javadoc:javadoc`，新增的文档警告必须先修复。
+
+**ID 选择：业务主键统一优先使用 MyBatis-Plus 雪花算法。** `knowledge_base`、`document`、`document_chunk` 等业务对象都使用 `BIGINT + ASSIGN_ID`，API 以字符串返回避免 JavaScript 精度丢失。只有框架或外部组件明确要求时才使用 UUID，例如 PgVectorStore 默认的内部 `Document.id`；该 UUID 不应替代业务主键，应通过 Metadata 的业务 ID 关联。
+
 **交付时：让学习者能独立复现。**
 
 1. 在 `md/` 新建或更新对应阶段的中文学习笔记，参照阶段二至四，用一条真实请求串起关键类、方法、参数和异常分支。同步更新相关 README，列明必填配置、默认值、迁移及重启要求。
@@ -688,15 +698,15 @@ Advisor、SessionAdvisors、Recall、Compaction、结构化输出、上下文窗
 
 ### 功能范围
 
-- [ ] 创建知识库。
-- [ ] 上传 PDF、Markdown、TXT；DOCX 后续可选。
-- [ ] 解析、清洗、Chunking。
-- [ ] 调用独立 Embedding Model。
-- [ ] 写入 PostgreSQL pgvector。
-- [ ] Top-K 相似度检索与 Metadata Filter。
-- [ ] 返回文档 ID、Chunk ID、标题、页码和匹配分数。
-- [ ] 删除文档时同步清理文件、元数据和向量。
-- [ ] 保存 `processing / completed / failed` 和失败原因。
+- [x] 创建知识库。
+- [x] 上传 PDF、Markdown、TXT；DOCX 后续可选。
+- [x] 解析、清洗、Chunking。
+- [x] 调用独立 Embedding Model。
+- [x] 写入 PostgreSQL pgvector。
+- [x] Top-K 相似度检索与 Metadata Filter。
+- [x] 返回文档 ID、Chunk ID、标题、页码和匹配分数。
+- [x] 删除文档时同步清理文件、元数据和向量。
+- [x] 保存 `processing / completed / failed` 和失败原因。
 
 ### Spring AI RAG 组件
 
@@ -752,11 +762,11 @@ pgvector `vector_store` 的 Document Metadata 至少包括：
 
 ### 验收标准
 
-- [ ] 可以上传文档并完成处理。
-- [ ] 检索结果能追溯到真实文档与 Chunk。
-- [ ] 没有依据时模型明确说明。
-- [ ] 删除文档后不能再检索到其内容。
-- [ ] Embedding 接口与 Chat 接口确认分离。
+- [x] 可以上传文档并完成处理。
+- [x] 检索结果能追溯到真实文档与 Chunk。
+- [x] 没有依据时模型明确说明。
+- [x] 删除文档后不能再检索到其内容。
+- [x] Embedding 接口与 Chat 接口确认分离。
 
 ### 学习重点
 

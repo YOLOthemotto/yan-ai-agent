@@ -11,6 +11,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -60,6 +62,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ProblemDetail> handleUnreadableRequest(HttpMessageNotReadableException exception) {
         return problem(HttpStatus.BAD_REQUEST, "请求体格式无效", "请求体格式无效或缺少必需字段。",
+                newRequestId(), ErrorCode.PARAMS_ERROR.getCode());
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ProblemDetail> handleMissingUploadPart(MissingServletRequestPartException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "上传文件缺失", "请选择要上传的 PDF、Markdown 或 TXT 文件。",
+                newRequestId(), ErrorCode.PARAMS_ERROR.getCode());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> handleUploadTooLarge(MaxUploadSizeExceededException exception) {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "上传文件过大", "文件大小超过 10 MB 限制。",
                 newRequestId(), ErrorCode.PARAMS_ERROR.getCode());
     }
 

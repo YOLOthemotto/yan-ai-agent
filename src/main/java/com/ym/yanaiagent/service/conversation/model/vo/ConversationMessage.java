@@ -1,10 +1,12 @@
 package com.ym.yanaiagent.service.conversation.model.vo;
 
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeCitation;
 import com.ym.yanaiagent.model.enums.MessageRole;
 import com.ym.yanaiagent.service.conversation.model.enums.MessageStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 /**
  * 返回给客户端展示的单条会话消息。
@@ -16,6 +18,7 @@ import java.time.OffsetDateTime;
  * @param content        消息文本
  * @param status         消息生成状态
  * @param createdAt      消息创建时间
+ * @param sources        本回答引用的真实检索资料
  */
 @Schema(description = "会话消息视图")
 public record ConversationMessage(
@@ -30,5 +33,7 @@ public record ConversationMessage(
         @Schema(description = "消息正文") String content,
         @Schema(description = "消息生成状态", example = "completed")
         MessageStatus status,
-        @Schema(description = "创建时间") OffsetDateTime createdAt) {
+        @Schema(description = "创建时间") OffsetDateTime createdAt,
+        @Schema(description = "知识库引用；非 RAG 回答为空列表")
+        List<KnowledgeCitation> sources) {
 }

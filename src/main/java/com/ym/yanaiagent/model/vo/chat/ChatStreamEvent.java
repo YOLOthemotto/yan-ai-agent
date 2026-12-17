@@ -1,6 +1,9 @@
 package com.ym.yanaiagent.model.vo.chat;
 
+import com.ym.yanaiagent.service.knowledge.model.vo.KnowledgeCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.util.List;
 
 /**
  * 聊天 SSE 事件的数据结构；具体事件名由 SSE 的 event 字段携带。
@@ -11,6 +14,8 @@ public sealed interface ChatStreamEvent {
     String EVENT_START = "message_start";
     /** SSE 文本增量事件名。 */
     String EVENT_DELTA = "message_delta";
+    /** SSE 检索引用事件名。 */
+    String EVENT_SOURCES = "message_sources";
     /** SSE 正常完成事件名。 */
     String EVENT_COMPLETED = "message_completed";
     /** SSE 失败事件名。 */
@@ -34,6 +39,15 @@ public sealed interface ChatStreamEvent {
      */
     @Schema(description = "聊天回答文本增量事件")
     record Delta(String content) implements ChatStreamEvent {
+    }
+
+    /**
+     * 本轮回答所依据的 pgvector 实际检索结果。
+     *
+     * @param sources 按相似度排序的真实引用
+     */
+    @Schema(description = "聊天回答引用资料事件")
+    record Sources(List<KnowledgeCitation> sources) implements ChatStreamEvent {
     }
 
     /**
