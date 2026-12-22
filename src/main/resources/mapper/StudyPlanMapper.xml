@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ym.yanaiagent.service.study.mapper.StudyPlanMapper">
+    <sql id="plan">
+        SELECT p.id, p.goal_id, p.title, p.status, p.version, g.description, g.start_date, g.end_date
+        FROM study_plans p JOIN study_goals g ON g.id = p.goal_id
+    </sql>
+    <select id="listPlans" resultType="com.ym.yanaiagent.service.study.model.entity.StudyRows$Plan">
+        <include refid="plan"/>
+        ORDER BY p.updated_at DESC, p.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findPlan" resultType="com.ym.yanaiagent.service.study.model.entity.StudyRows$Plan">
+        <include refid="plan"/> WHERE p.id = #{id}
+    </select>
+    <sql id="items">
+        SELECT id, stage, title, due_date, estimated_minutes, acceptance, status
+        FROM study_plan_items WHERE plan_id = #{planId}
+    </sql>
+    <select id="findItems" resultType="com.ym.yanaiagent.service.study.model.entity.StudyRows$Item">
+        <include refid="items"/> ORDER BY due_date, position
+    </select>
+    <select id="findItem" resultType="com.ym.yanaiagent.service.study.model.entity.StudyRows$Item">
+        <include refid="items"/> AND id = #{itemId}
+    </select>
+    <select id="findHistory" resultType="com.ym.yanaiagent.service.study.model.entity.StudyRows$Entry">
+        SELECT r.id, r.item_id, r.previous_status, r.status, r.previous_due_date, r.due_date,
+               r.previous_estimated_minutes, r.estimated_minutes, r.actual_minutes, r.notes, r.feedback, r.created_at
+        FROM study_records r JOIN study_plan_items i ON i.id = r.item_id
+        WHERE i.plan_id = #{planId} ORDER BY r.created_at, r.id
+    </select>
+    <insert id="insertGoal">
+        INSERT INTO study_goals (id, description, start_date, end_date)
+        VALUES (#{id}, #{goal.description}, #{goal.startDate}, #{goal.endDate})
+    </insert>
+    <insert id="insertPlan">
+        INSERT INTO study_plans (id, goal_id, title, status) VALUES (#{id}, #{goalId}, #{title}, 'DRAFT')
+    </insert>
+    <insert id="insertItem">
+        INSERT INTO study_plan_items
+            (id, plan_id, position, stage, title, due_date, estimated_minutes, acceptance, status)
+        VALUES (#{id}, #{planId}, #{position}, #{task.stage}, #{task.title}, #{task.dueDate},
+                #{task.estimatedMinutes}, #{task.acceptance}, 'PENDING')
+    </insert>
+    <update id="advancePlan">
+        UPDATE study_plans
+        SET version = version + 1, status = #{newStatus}, title = COALESCE(#{title,jdbcType=VARCHAR}, title),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND version = #{version} AND status = #{requiredStatus}
+    </update>
+    <update id="updateGoal">
+        UPDATE study_goals SET description = #{goal.description}, start_date = #{goal.startDate},
+            end_date = #{goal.endDate} WHERE id = #{id}
+    </update>
+    <delete id="deleteDraftItems">
+        DELETE FROM study_plan_items WHERE plan_id = #{planId}
+    </delete>
+    <update id="updateItem">
+        UPDATE study_plan_items SET status = #{status}, due_date = #{dueDate},
+            estimated_minutes = #{estimatedMinutes} WHERE id = #{id}
+    </update>
+    <insert id="insertRecord">
+        INSERT INTO study_records
+            (id, item_id, previous_status, status, previous_due_date, due_date, previous_estimated_minutes,
+             estimated_minutes, actual_minutes, notes, feedback)
+        VALUES (#{id}, #{item.id}, #{item.status}, #{status}, #{item.dueDate}, #{dueDate}, #{item.estimatedMinutes},
+                #{estimatedMinutes}, #{change.actualMinutes,jdbcType=INTEGER}, #{change.notes,jdbcType=VARCHAR},
+                #{change.feedback,jdbcType=VARCHAR})
+    </insert>
+</mapper>

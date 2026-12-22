@@ -95,12 +95,30 @@ When a conversation stream includes `"knowledgeBaseId":"42"`, the server applies
 
 Configuration under `app.knowledge` controls the storage directory, 10 MB upload limit, chunk size/overlap, maximum chunks, default Top-K and similarity threshold. Chat and Embedding remain independently configured; RAG only requires the Embedding API when adding or searching documents.
 
+## Study plans and records (Stage 6)
+
+With `session-postgres`, restart the backend to apply Flyway V7. Open **学习计划** in the Java frontend. Enter a goal and date range (up to 90 calendar days), then write tasks manually or generate an AI draft. Only generation needs the Chat model; saving, confirming, and recording progress do not call it.
+
+All paths below are relative to `/api/v1/study-plans`:
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /generate` | Accepts `description`, `startDate`, `endDate`; returns an editable `goal` + `outline` without storing it. |
+| `POST /` | Stores a draft with `goal` and `outline`; each task has `stage`, `title`, `dueDate`, `estimatedMinutes`, and `acceptance`. |
+| `GET /?offset=0&limit=30` / `GET /{id}` | Lists plans or reads one plan with progress and task history. |
+| `PUT /{id}` | Replaces an unconfirmed draft with `{version, draft}`. |
+| `POST /{id}/confirm` | Confirms a draft with `{version}`. |
+| `POST /{id}/items/{itemId}/records` | Records a `COMPLETED`, `POSTPONED`, or `SKIPPED` event with the current `version`. |
+
+Completing a task requires `actualMinutes`; postponing it requires a later `dueDate` within the plan and can change `estimatedMinutes`. All records can contain `notes` and `feedback`. Confirmed plans cannot be replaced; scheduling changes retain previous dates and estimates. A stale version returns HTTP `409`; reload before submitting again. Skipped tasks are counted separately from completed tasks.
+
 ## Learning notes
 
 - [Stage 2: SSE streaming and SseEmitter](md/阶段二-SSE流式输出与SseEmitter学习笔记.md)
 - [Stage 3: Conversations, message persistence, and Session context](md/阶段三-会话管理与消息持久化学习笔记.md)
 - [Stage 4: Coach prompts, context budgets, and structured output](md/阶段四-Prompt管理、上下文预算与结构化输出学习笔记.md)
 - [Stage 5: RAG personal knowledge base](md/阶段五-RAG个人知识库学习笔记.md)
+- [Stage 6: Study plans, confirmation, and progress](md/阶段六-学习计划与学习记录学习笔记.md)
 
 ## Verify
 
